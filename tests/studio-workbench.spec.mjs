@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { workspace } from './studio-workspace.mjs';
 
 test.use({javaScriptEnabled:true});
-test('a blank page becomes a responsive, standalone home through the workbench',async ({page,request})=>{
+test('a blank page becomes a responsive, standalone home through the workbench',async ({page,request,browser})=>{
   await workspace(async (studio,app,cwd)=>{
     const errors=[];
     page.context().on('weberror',event=>errors.push(event.error().message));
@@ -78,11 +78,21 @@ test('a blank page becomes a responsive, standalone home through the workbench',
       await expect(preview.locator('h1')).toHaveText('Explore the hills');
       await expect(preview.locator('article')).toHaveCount(3);
       await expect(preview.locator('script')).toHaveCount(0);
-      await preview.setViewportSize({width:390,height:844});
-      expect(await preview.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       await expect(page.locator('#dirty')).toHaveText('已保存');
     } finally {
       await preview.close();
+    }
+    // A fresh mobile visit exercises the initial responsive layout without
+    // resizing a browser-created popup or relying on any Studio storage.
+    const mobile=await browser.newPage({viewport:{width:390,height:844},javaScriptEnabled:false});
+    mobile.on('pageerror',error=>errors.push(error.message));
+    try {
+      await mobile.goto(app+'home.html');
+      await expect(mobile.locator('h1')).toHaveText('Explore the hills');
+      await expect(mobile.locator('article')).toHaveCount(3);
+      expect(await mobile.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    } finally {
+      await mobile.close();
     }
     expect(errors).toEqual([]);
   },'minimal');
