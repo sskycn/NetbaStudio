@@ -63,6 +63,12 @@ impl Args {
         };
         let mut args = args.into_iter().peekable();
         let mut seen = HashSet::new();
+        if parsed.options.config.is_some() {
+            seen.insert("--config".to_owned());
+        }
+        if parsed.options.ui_root.is_some() {
+            seen.insert("--ui-root".to_owned());
+        }
         while let Some(arg) = args.next() {
             if arg == "--" {
                 parsed.inputs.extend(args);

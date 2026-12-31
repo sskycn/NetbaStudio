@@ -7,6 +7,8 @@ use netbaui_compiler::{
 };
 use std::sync::mpsc::{self, Receiver, Sender};
 
+/// A single SDK project and its event channel. The host owns cancellation.
+/// Use the default message type for command-line sessions without a Studio server.
 pub struct Development<T = ()> {
     pub(crate) project: Project,
     pub(crate) preview: Option<Preview>,
@@ -14,8 +16,23 @@ pub struct Development<T = ()> {
     rx: Receiver<Message<T>>,
 }
 
+impl Development<()> {
+    /// Watch sources without starting a preview or an editor listener.
+    pub fn watch(options: &mut ProjectOptions) -> Result<Self, String> {
+        Self::open(options, false, false)
+    }
+
+    /// Start the SDK preview only. Use preview_port for dynamic port selection.
+    pub fn dev(options: &mut ProjectOptions, reload: bool) -> Result<Self, String> {
+        Self::open(options, true, reload)
+    }
+}
+
 impl<T: Send + 'static> Development<T> {
     pub fn open(options: &mut ProjectOptions, serve: bool, reload: bool) -> Result<Self, String> {
+        if reload && !serve {
+            return Err("NB5002 --reload is only valid with dev".into());
+        }
         runtime::check_ui(options)?;
         let project = Project::open(options.clone()).map_err(|e| e.to_string())?;
         let preview = serve
@@ -37,6 +54,10 @@ impl<T: Send + 'static> Development<T> {
             rx,
         }
     }
+    pub fn preview_port(&self) -> Option<u16> {
+        self.preview.as_ref().map(Preview::port)
+    }
+    /// Send Message::Stop through this handle to shut down the loop.
     pub fn sender(&self) -> Sender<Message<T>> {
         self.tx.clone()
     }

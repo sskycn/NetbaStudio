@@ -1,280 +1,46 @@
-//! Netba Studio command compatibility and process output.
-use netba_tools::{Command, ProjectOptions, ToolReport, Upgrade, core, diagnostic, execute};
-use serde_json::Value;
-use std::{collections::HashSet, env, process::ExitCode};
+//! Netba Studio owns the process and the interactive host.
+use netba_tools::{
+    Status, ToolReport,
+    cli::{self, Action},
+    core, execute,
+};
+use std::{env, io, process::ExitCode};
 
-const HELP: &str = "Netba Studio · local development environment
-  netbastudio dev [--config FILE] [--reload] [--no-studio] [--host HOST] [--port NUMBER] [--base /path/]
-  netbastudio watch [--config FILE]
-  netbastudio projects DIRECTORY
-  netbastudio init [directory] [--template minimal|shell|admin|workshop]
-  netbastudio build | check [--deep] | test [--json]
-  netbastudio openapi --help
-  netbastudio upgrade [--rollback ID] [--check | --write --expect HASH] [--json]
-  netbastudio content [--write] [--json]
-  netbastudio publish [--json]
-  --ui-root DIR   Select matching NetbaUI runtime assets
-  --help  --version";
-
-fn print_report(report: ToolReport, json: bool) -> ExitCode {
-    if json {
-        println!("{}", report.data);
-    } else {
-        for line in report.output {
-            println!("{line}");
-        }
-        for line in report.diagnostics {
-            eprintln!("{line}");
+fn run(args: Vec<String>) -> Result<Status, String> {
+    let request = cli::parse(args)?;
+    let options = request.options;
+    match request.action {
+        Action::Help => println!("{}", cli::HELP),
+        Action::Version => println!("{}", env!("CARGO_PKG_VERSION")),
+        Action::Projects(path) => core::projects(&path, options)?,
+        Action::Develop {
+            serve,
+            reload,
+            editor,
+        } => core::run(options, serve, reload, editor)?,
+        Action::Tool(command) => {
+            let report = execute(options, command)?;
+            report
+                .write_to(request.json, io::stdout().lock(), io::stderr().lock())
+                .map_err(|e| e.to_string())?;
+            return Ok(report.status);
         }
     }
-    ExitCode::from(report.status as u8)
-}
-
-fn run() -> Result<ExitCode, String> {
-    let mut args = env::args().skip(1).peekable();
-    let mut options = ProjectOptions::default();
-    let mut positional = vec![];
-    let mut template = None;
-    let mut no_studio = false;
-    let mut reload = false;
-    let mut check = false;
-    let mut deep = false;
-    let mut upgrade = Upgrade::default();
-    let mut json = false;
-    let mut seen = HashSet::new();
-    let mut duplicate = None;
-    let mut insert = |name: &str, value: Value| {
-        options.overrides.insert(name.into(), value);
-    };
-    while let Some(arg) = args.next() {
-        if arg == "--" {
-            positional.extend(args);
-            break;
-        }
-        if arg == "openapi" && positional.is_empty() {
-            if json || reload || no_studio || template.is_some() || check {
-                return Err("NB5002 Invalid openapi options".into());
-            }
-            let args: Vec<_> = args.collect();
-            let flags = || args.iter().take_while(|v| *v != "--");
-            let structured = flags().any(|v| v == "--json")
-                && !flags().any(|v| matches!(v.as_str(), "-h" | "--help"));
-            return Ok(print_report(
-                execute(options, Command::OpenApi(args))?,
-                structured,
-            ));
-        }
-        if !arg.starts_with('-') {
-            positional.push(arg);
-            continue;
-        }
-        let (key, inline) = arg
-            .split_once('=')
-            .map_or((arg.as_str(), None), |(key, v)| (key, Some(v.to_string())));
-        if !seen.insert(key.to_owned()) {
-            duplicate = Some(key.to_owned());
-        }
-        let mut value = || {
-            inline
-                .clone()
-                .or_else(|| args.next_if(|v| !v.starts_with('-')))
-                .ok_or_else(|| format!("NB5002 Missing value for {key}"))
-        };
-        match key {
-            "-h" | "--help" => {
-                println!("{HELP}");
-                return Ok(ExitCode::SUCCESS);
-            }
-            "-v" | "--version" => {
-                println!("{}", env!("CARGO_PKG_VERSION"));
-                return Ok(ExitCode::SUCCESS);
-            }
-            "--reload" if inline.is_none() && !reload => reload = true,
-            "--no-studio" if inline.is_none() && !no_studio => no_studio = true,
-            "--json" if inline.is_none() && !json => json = true,
-            "--write"
-                if inline.is_none()
-                    && positional
-                        .first()
-                        .is_some_and(|v| v == "upgrade" || v == "content") =>
-            {
-                upgrade.write = true
-            }
-            "--expect" if positional.first().is_some_and(|v| v == "upgrade") => {
-                upgrade.expect = Some(value()?)
-            }
-            "--rollback" if positional.first().is_some_and(|v| v == "upgrade") => {
-                upgrade.rollback = Some(value()?)
-            }
-            "--deep"
-                if inline.is_none()
-                    && !deep
-                    && positional.first().is_some_and(|v| v == "check") =>
-            {
-                deep = true
-            }
-            "--check" if inline.is_none() => check = true,
-            "--template" => {
-                if template.is_some() {
-                    return Err("NB5002 Duplicate --template".into());
-                }
-                template = Some(value()?);
-            }
-            "--config" => options.config = Some(value()?.into()),
-            "--ui-root" => options.ui_root = Some(value()?.into()),
-            "-o" | "--output" => options.output = Some(value()?.into()),
-            "--src" | "--pages" | "--base" | "--host" => insert(&key[2..], value()?.into()),
-            "--port" => insert(
-                "port",
-                value()?
-                    .parse::<u16>()
-                    .map_err(|_| "NB5002 Invalid port")?
-                    .into(),
-            ),
-            "--out-dir" => insert("outDir", value()?.into()),
-            "--asset-mode" => insert("assetMode", value()?.into()),
-            "--html-mode" => insert("htmlMode", value()?.into()),
-            "--css-mode" => insert("cssMode", value()?.into()),
-            "--js-mode" => insert("jsMode", value()?.into()),
-            _ => {
-                let flag = key.strip_prefix("--").unwrap_or("");
-                let name = flag.strip_prefix("no-").unwrap_or(flag);
-                if inline.is_some()
-                    || !matches!(
-                        name,
-                        "manifest"
-                            | "manual"
-                            | "strict"
-                            | "minify"
-                            | "optimize"
-                            | "max-compress"
-                            | "precompress"
-                    )
-                {
-                    return Err(format!("NB5002 Unknown option {arg}\n{HELP}"));
-                }
-                let enabled = name == flag;
-                insert(
-                    if name == "max-compress" {
-                        "maxCompress"
-                    } else {
-                        name
-                    },
-                    Value::Bool(enabled),
-                );
-            }
-        }
-    }
-    if no_studio && positional.first().map(String::as_str) != Some("dev") {
-        return Err("NB5002 --no-studio is only valid with dev".into());
-    }
-    let mode = positional.first().map(String::as_str);
-    if reload && mode != Some("dev") {
-        return Err("NB5002 --reload is only valid with dev".into());
-    }
-    if matches!(mode, Some("content" | "publish")) {
-        if duplicate.is_some()
-            || positional.len() != 1
-            || template.is_some()
-            || check
-            || deep
-            || options.output.is_some()
-            || !options.overrides.is_empty()
-        {
-            return Err("NB5002 Invalid content options".into());
-        }
-        let task = if mode == Some("publish") {
-            Command::Publish
-        } else {
-            Command::Content {
-                write: upgrade.write,
-            }
-        };
-        return Ok(print_report(execute(options, task)?, json));
-    }
-    if mode == Some("upgrade") {
-        if duplicate.is_some()
-            || positional.len() != 1
-            || template.is_some()
-            || options.output.is_some()
-            || !options.overrides.is_empty()
-        {
-            return Err("NB5002 Invalid upgrade options".into());
-        }
-        return Ok(print_report(
-            execute(
-                options,
-                Command::Upgrade {
-                    options: upgrade,
-                    check,
-                },
-            )?,
-            json,
-        ));
-    }
-    if check {
-        return Err("NB5002 --check requires upgrade or openapi".into());
-    }
-    if template.is_some() && positional.first().map(String::as_str) != Some("init") {
-        return Err("NB5002 --template is only valid with init".into());
-    }
-    let Some(command) = positional.first().map(String::as_str) else {
-        println!("{HELP}");
-        return Ok(ExitCode::SUCCESS);
-    };
-    if json && !matches!(command, "build" | "check" | "test") {
-        return Err("NB5002 Invalid --json command".into());
-    }
-    let request = match command {
-        "init"
-            if positional.len() <= 2
-                && options.output.is_none()
-                && options.config.is_none()
-                && options.overrides.is_empty() =>
-        {
-            let dir = positional.get(1).map(String::as_str).unwrap_or(".");
-            Command::Init {
-                directory: dir.into(),
-                template: template.unwrap_or_else(|| "minimal".into()),
-            }
-        }
-        "projects" | "studio"
-            if positional.len() == 2
-                && options.output.is_none()
-                && options.config.is_none()
-                && options.overrides.is_empty() =>
-        {
-            return core::projects(std::path::Path::new(&positional[1]), options)
-                .map(|()| ExitCode::SUCCESS);
-        }
-        "watch" | "dev" if positional.len() == 1 && options.output.is_none() => {
-            return core::run(
-                options,
-                command == "dev",
-                reload,
-                !no_studio && command == "dev",
-            )
-            .map(|()| ExitCode::SUCCESS);
-        }
-        "build" if positional.len() == 1 => Command::Build,
-        "check" if positional.len() == 1 => Command::Check { deep },
-        "test" if positional.len() == 1 => Command::Test,
-        _ => return Err(format!("NB5002 Unsupported command or arguments\n{HELP}")),
-    };
-    Ok(print_report(execute(options, request)?, json))
+    Ok(Status::Success)
 }
 
 fn main() -> ExitCode {
-    match run() {
-        Ok(code) => code,
-        Err(error) => {
-            let flags = || env::args().skip(1).take_while(|s| s != "--");
-            if flags().any(|s| s == "--json") {
-                let issue = diagnostic::Issue::new(error.clone(), "error", "NB5002");
-                println!("{}", serde_json::json!({"error":issue}));
-            }
-            eprintln!("{error}");
-            ExitCode::FAILURE
+    let args: Vec<_> = env::args().skip(1).collect();
+    let structured = cli::structured(&args);
+    let status = run(args).unwrap_or_else(|message| {
+        let error = ToolReport::failure(message);
+        if structured {
+            println!("{}", error.data);
         }
-    }
+        for line in error.diagnostics {
+            eprintln!("{line}");
+        }
+        error.status
+    });
+    ExitCode::from(status.exit_code())
 }

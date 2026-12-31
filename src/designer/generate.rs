@@ -1155,33 +1155,33 @@ pub fn page(ws: &mut Workspace, plan: &mut Plan, page: &Page, attach: bool) -> R
     plan.once(
         ws,
         "scripts/api.js",
-        include_str!("../../web/api.js").into(),
+        include_str!("../../templates/api.js").into(),
     )?;
     plan.managed(ws, &fragment, html)?;
     plan.managed(
         ws,
         "scripts/generated/resource.js",
-        include_str!("../../web/resource.js").into(),
+        include_str!("../../templates/resource.js").into(),
     )?;
     if !page.paging.is_empty() || !page.has_more.is_empty() {
         plan.managed(
             ws,
             "scripts/generated/_paging.js",
-            include_str!("../../web/paging.js").into(),
+            include_str!("../../templates/paging.js").into(),
         )?;
     }
     if page.interactions.is_some() {
         plan.managed(
             ws,
             "scripts/generated/_business.js",
-            include_str!("../../web/business.js").into(),
+            include_str!("../../templates/business.js").into(),
         )?;
     }
     if !page.used_dictionaries().is_empty() {
         plan.managed(
             ws,
             "scripts/generated/_lookups.js",
-            include_str!("../../web/lookups.js").into(),
+            include_str!("../../templates/lookups.js").into(),
         )?;
     }
     plan.managed(ws, &format!("scripts/generated/{slug}.js"), module(page))?;

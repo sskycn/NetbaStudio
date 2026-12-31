@@ -318,9 +318,10 @@ impl Studio {
                                 "text/javascript",
                                 include_bytes!("../../web/dictionaries.js"),
                             ),
-                            "/lookups.js" => {
-                                ("text/javascript", include_bytes!("../../web/lookups.js"))
-                            }
+                            "/lookups.js" => (
+                                "text/javascript",
+                                include_bytes!("../../templates/lookups.js"),
+                            ),
                             "/designer.css" => {
                                 ("text/css", include_bytes!("../../web/designer.css"))
                             }
@@ -382,9 +383,10 @@ impl Studio {
                                 "text/javascript",
                                 include_bytes!("../../web/data-source.js"),
                             ),
-                            "/business.js" => {
-                                ("text/javascript", include_bytes!("../../web/business.js"))
-                            }
+                            "/business.js" => (
+                                "text/javascript",
+                                include_bytes!("../../templates/business.js"),
+                            ),
                             "/preview.js" => {
                                 ("text/javascript", include_bytes!("../../web/preview.js"))
                             }
@@ -394,12 +396,14 @@ impl Studio {
                             "/contract.js" => {
                                 ("text/javascript", include_bytes!("../../web/contract.js"))
                             }
-                            "/paging.js" => {
-                                ("text/javascript", include_bytes!("../../web/paging.js"))
-                            }
-                            "/resource.js" => {
-                                ("text/javascript", include_bytes!("../../web/resource.js"))
-                            }
+                            "/paging.js" => (
+                                "text/javascript",
+                                include_bytes!("../../templates/paging.js"),
+                            ),
+                            "/resource.js" => (
+                                "text/javascript",
+                                include_bytes!("../../templates/resource.js"),
+                            ),
                             "/example.json" => {
                                 ("application/json", include_bytes!("../../web/example.json"))
                             }

@@ -139,7 +139,7 @@ test('large fan-out runs once per task in phase and dependency order',()=>{
   assert.equal(count,12000);
 });
 test('bulk cancellation preserves pending rows, retries only definite failures and releases controls on refresh error',async t=>{
-  const {bulkDelete}=await import('../web/business.js');
+  const {bulkDelete}=await import('../templates/business.js');
   const rows=[1,2,3,4].map(id=>({id})),calls=[],buttons=[],target={};
   const before=[globalThis.document,globalThis.confirm];
   t.after(()=>{[globalThis.document,globalThis.confirm]=before;});

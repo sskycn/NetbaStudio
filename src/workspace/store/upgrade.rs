@@ -126,15 +126,27 @@ fn restore(ws: &Workspace, id: &str, options: &ProjectOptions) -> Result<Plan> {
     Ok(plan)
 }
 
+impl Options {
+    pub(crate) fn validate(&self, verify: bool) -> Result<()> {
+        if (verify && self.write)
+            || self.write != self.expect.is_some()
+            || self.expect.as_deref() == Some("")
+        {
+            return Err(
+                "NB5002 Use --check or --write --expect HASH after reviewing the upgrade".into(),
+            );
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn run(
     options: ProjectOptions,
     args: Options,
     verify: bool,
     migrate: impl FnOnce(Workspace, &ProjectOptions) -> Result<Plan>,
 ) -> Result<ToolReport> {
-    if (verify && args.write) || args.write != args.expect.is_some() {
-        return Err("Use --check or --write --expect HASH after reviewing the upgrade".into());
-    }
+    args.validate(verify)?;
     let ws = Workspace::open(&options)?;
     let mut plan = match &args.rollback {
         Some(id) => restore(&ws, id, &options)?,

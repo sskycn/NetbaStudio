@@ -15,6 +15,7 @@ test('Studio modules use the public SDK and keep native dependencies one-way',()
     const code=readFileSync(join(src,path),'utf8');
     assert.doesNotMatch(code,/__bridge|run_bridge|compiler\/rust\/src|\.\.\/netbaui\//,path);
     const owner=path.split(/[\\/]/)[0];
+    if(!['core','editor'].includes(owner))assert.doesNotMatch(code,/include_(str|bytes)!\("[^"]*web\//,path);
     if(owner==='main.rs' || owner==='lib.rs') continue;
     for(const dependency of layers.slice(layers.indexOf(owner)+1)) {
       assert.doesNotMatch(code,new RegExp('\\b'+dependency+'::'),path+' depends on '+dependency);

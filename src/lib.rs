@@ -6,6 +6,7 @@ pub mod core;
 mod designer;
 #[cfg(feature = "studio")]
 mod editor;
+mod report;
 mod runtime;
 mod tools;
 mod workspace;
@@ -13,11 +14,12 @@ mod workspace;
 #[cfg(feature = "studio")]
 use netbaui_compiler::init;
 pub use netbaui_compiler::{
-    ProjectOptions,
-    dev_support::{Event, Message},
+    Project, ProjectOptions,
+    dev_support::{Event, Message, Preview},
     diagnostic,
 };
-pub use tools::{Command, Development, Status, ToolReport, execute};
+pub use report::{Status, ToolReport};
+pub use tools::{Command, Development, cli, execute};
 pub use workspace::store::upgrade::Options as Upgrade;
 type StudioResult<T> = Result<T, String>;
 

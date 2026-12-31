@@ -1,18 +1,20 @@
-//! Shared operations do not parse process arguments or start an editor.
+//! Project operations are independent of the command-line adapter and editor host.
 use crate::{
-    ProjectOptions, Upgrade,
+    ProjectOptions, Status, ToolReport, Upgrade,
     build::publish,
     designer::{openapi, review},
     runtime,
     workspace::store::upgrade,
 };
 use netbaui_compiler::{BuildReport, BuildRequest, Project, init};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::path::PathBuf;
 
+pub mod cli;
 mod development;
 pub use development::Development;
 
+/// One synchronous project operation. Use Development for long-lived watch and dev sessions.
 pub enum Command {
     Init {
         directory: PathBuf,
@@ -32,25 +34,6 @@ pub enum Command {
         write: bool,
     },
     Publish,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[repr(u8)]
-pub enum Status {
-    #[default]
-    Success = 0,
-    Failure = 1,
-    Pending = 2,
-}
-
-/// The host chooses either the original JSON payload or the human messages.
-/// Separate channels keep diagnostics out of structured stdout.
-#[derive(Default)]
-pub struct ToolReport {
-    pub data: Value,
-    pub output: Vec<String>,
-    pub diagnostics: Vec<String>,
-    pub status: Status,
 }
 
 pub(crate) fn build_lines(report: &BuildReport) -> (String, Vec<String>) {

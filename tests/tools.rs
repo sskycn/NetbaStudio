@@ -61,7 +61,8 @@ fn commands_share_configuration_but_do_not_change_process_state() {
 #[test]
 fn headless_watch_stops_on_the_host_channel() {
     let (_fixture, mut options) = fixture();
-    let worker = Development::<()>::open(&mut options, false, false).unwrap();
+    let worker = Development::watch(&mut options).unwrap();
+    assert_eq!(worker.preview_port(), None);
     let tx = worker.sender();
     let mut ready = false;
     worker
@@ -98,4 +99,77 @@ fn compiler_failures_and_openapi_diagnostics_keep_their_public_shapes() {
             .unwrap()
             .starts_with("NB")
     );
+}
+
+#[test]
+fn host_can_parse_and_render_without_global_streams() {
+    use netba_tools::{
+        ToolReport,
+        cli::{Action, parse},
+    };
+    let (_dir, opts) = fixture();
+    let mut invocation = parse(["check", "--deep", "--json"].map(str::to_string)).unwrap();
+    let Action::Tool(command) = invocation.action else {
+        panic!("Expected check")
+    };
+    assert!(matches!(command, Command::Check { deep: true }));
+    invocation.options.cwd = opts.cwd;
+    invocation.options.ui_root = opts.ui_root;
+    let report = execute(invocation.options, command).unwrap();
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    report
+        .write_to(invocation.json, &mut stdout, &mut stderr)
+        .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&stdout).unwrap(),
+        report.data
+    );
+    assert!(stderr.is_empty());
+    stdout.clear();
+    let error = ToolReport::failure("NB5002 Invalid option".into());
+    error.write_to(false, &mut stdout, &mut stderr).unwrap();
+    assert!(stdout.is_empty());
+    assert_eq!(stderr, b"NB5002 Invalid option\n");
+    assert_eq!(Status::Success.exit_code(), 0);
+    assert_eq!(error.status.exit_code(), 1);
+    assert_eq!(Status::Pending.exit_code(), 2);
+}
+
+#[test]
+fn development_serves_only_when_requested_and_releases_its_port() {
+    let (_dir, mut options) = fixture();
+    let address = std::net::TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    options
+        .overrides
+        .insert("port".into(), serde_json::json!(address.port()));
+    options
+        .overrides
+        .insert("host".into(), serde_json::json!("127.0.0.1"));
+    assert!(Development::<()>::open(&mut options, false, true).is_err());
+    let dev = Development::dev(&mut options, false).unwrap();
+    let port = dev.preview_port().unwrap();
+    assert_eq!(port, address.port());
+    let stop = dev.sender();
+    let mut ready = false;
+    dev.run(|event, _, preview| {
+        assert_eq!(preview.unwrap().port(), port);
+        if matches!(event, Event::Ready) {
+            ready = true;
+            stop.send(Message::Stop).unwrap();
+        }
+        Ok(())
+    })
+    .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while std::net::TcpListener::bind(address).is_err() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "Preview port remained busy"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(ready);
 }
