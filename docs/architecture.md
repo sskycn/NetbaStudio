@@ -41,6 +41,8 @@ indicates rejection before dispatch. A source edit can
 invalidate an in-flight scan or preview. Only the current render may update
 the canvas. The preview uses a separate origin and existing sandbox policy.
 A failed temporary build retires stale links and keeps the editor buffers.
+The stage, canvas, tree and source editor defer resize-driven layout writes to
+the next animation frame. Stopping a module cancels its queued frames.
 
 ## Publication and recovery
 
@@ -137,3 +139,13 @@ Chromium, Firefox and WebKit. Windows and macOS run the Node suite and Chromium
 smoke tests in CI. Test Firefox only on Linux. The benchmark checks retained
 resources, incremental editing, warm file switching and generated-page filtering.
 Switch latency measures synchronous click handling, separately from frame timing.
+
+On the macOS test host, a long-lived WebKit process stalled when opening its
+64th page, even against a static local HTML fixture. To run all cases with
+fresh browser processes and preserve each shard's failure evidence, use
+
+```sh
+for part in 1 2 3 4; do
+  pnpm test:browser --workers 2 --shard="$part/4" --output="test-results/part-$part" || exit 1
+done
+```

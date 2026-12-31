@@ -1,4 +1,4 @@
-import {node} from './controls.js';
+import {node,observeLayout} from './controls.js';
 
 // The textarea always owns the complete text. Coloring and folding are
 // disposable projections and are never passed back to the source writer.
@@ -131,9 +131,7 @@ export function editor(code,current,notice,tags,project,signal){
   projection.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();locate();}};
   refresh.reveal=reveal;
   code.onscroll=projection.onscroll=draw;
-  const observer=new ResizeObserver(draw);
-  observer.observe(code);
-  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+  observeLayout(code,draw,signal);
   code.parentNode.classList.add('colored');
   fold.onclick=()=>{
     if(ranges.length){reveal();code.focus();return;}

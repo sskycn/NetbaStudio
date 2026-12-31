@@ -12,6 +12,24 @@ async function bench(page,studio){
 const file=(page,name)=>page.locator('#items [title="pages/'+name+'.html"]');
 const failure={status:409,json:{error:'test sync error'}};
 
+test('fitting an auto-height designer panel does not re-enter resize delivery',async({page})=>{
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await workspace(async studio=>{
+    await bench(page,studio);
+    const stage=page.locator('#stage');
+    for(const width of [380,510,420]){
+      await stage.evaluate((element,width)=>{
+        Object.assign(element.style,{flex:'none',alignSelf:'start',width:width+'px',height:'auto',padding:'20px'});
+      },width);
+      await expect.poll(()=>stage.evaluate(el=>
+        Math.abs(el.clientWidth-40-el.querySelector('#surface').getBoundingClientRect().width)
+      )).toBeLessThan(1);
+    }
+    expect(errors).toEqual([]);
+  },'minimal');
+});
+
 test('last file wins and repeated clicks share a read',async({page})=>{
   await workspace(async(studio,app,cwd)=>{
     for(const id of ['first','second'])writeFileSync(join(cwd,'src/pages/'+id+'.html'),'<p>'+id+'</p>');

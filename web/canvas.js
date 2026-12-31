@@ -1,4 +1,4 @@
-import {node, action, post} from './controls.js';
+import {node, action, post, observeLayout} from './controls.js';
 import {encoder, decoder, escape, splice,attribute} from './ranges.js';
 import {definitions, accepts, sectionStyles, library, controller} from './library.js';
 import {handles} from './handles.js';
@@ -168,8 +168,7 @@ export function canvas({signal,transfer,edit,select,openCode,notice,asset,keyboa
     overflow.textContent=extra>1?'横向溢出 '+extra+'px':'';
     overflow.hidden=extra<2;
   }
-  const bodySize=new ResizeObserver(measure);
-  bodySize.observe(doc.body);
+  observeLayout(doc.body,measure,signal);
   const listen=(type,fn,capture=false)=>doc.addEventListener(type,fn,{signal,capture});
   listen('load',measure,true);
   function pick(n,scroll=false,extend=false,batch){
@@ -238,8 +237,7 @@ export function canvas({signal,transfer,edit,select,openCode,notice,asset,keyboa
     tree.replaceChildren(content);
   }
   tree.onscroll=drawRows;
-  const treeSize=new ResizeObserver(()=>{if(rows.length>180){first=-1;drawRows();}});
-  treeSize.observe(tree);
+  observeLayout(tree,()=>{if(rows.length>180){first=-1;drawRows();}},signal);
   async function move(item,target,place){
     if(!item || !active || preview) return;
     if(item.font){
@@ -722,8 +720,6 @@ export function canvas({signal,transfer,edit,select,openCode,notice,asset,keyboa
     active=false;
     if(marquee)marquee();
     end();
-    bodySize.disconnect();
-    treeSize.disconnect();
     sheet.remove();
     rules.remove();
     for(const style of sheets)style.remove();

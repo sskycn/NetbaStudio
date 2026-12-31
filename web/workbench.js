@@ -9,7 +9,7 @@ import {restoreVersion} from './draft-versions.js';
 import {runtimePreview} from './runtime-preview.js';
 import {fileNavigation,workspaceRefresh,conflictStatus} from './workspace.js';
 import {publishTabs,writeFailure} from './publication.js';
-import {node, labelled, choose, post} from './controls.js';
+import {node, labelled, choose, post, observeLayout} from './controls.js';
 import {encoder,decoder,normalize,rawOffset,typed,splice,escape} from './ranges.js';
 import {indexStyles} from './styles.js';
 import {canvas,previewExample} from './canvas.js';
@@ -142,9 +142,7 @@ export async function activate(context){
     bar.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')resize(layout[side]+(e.key==='ArrowLeft'?-12:12)*(side==='left'?1:-1));};
   }
   $('properties').onclick=()=>updateLayout({hideright:!layout.hideright,...(narrow()?{hideleft:true}:{})});
-  const resize=new ResizeObserver(fit);
-  resize.observe($('stage'));
-  context.own(()=>resize.disconnect());
+  observeLayout($('stage'),fit,signal);
 
   const {asset,clear:clearAssets}=assetCache(tabs,()=>documentTab,signal);
   // Wait for the fixed, script-free frame document before attaching listeners.

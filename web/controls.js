@@ -27,6 +27,24 @@ export async function post(path, payload = {}, signal, attempt = 0) {
   return value;
 }
 
+// A write during ResizeObserver delivery can resize an observed ancestor.
+// Coalesce layout work in the next frame and cancel it on module shutdown.
+export function observeLayout(element, draw, signal) {
+  if (signal.aborted) return;
+  let frame;
+  const observer = new ResizeObserver(() => {
+    frame ??= requestAnimationFrame(() => {
+      frame = undefined;
+      if (!signal.aborted) draw();
+    });
+  });
+  observer.observe(element);
+  signal.addEventListener('abort', () => {
+    observer.disconnect();
+    if (frame != null) cancelAnimationFrame(frame);
+  }, {once:true});
+}
+
 export function node(tag, classes, text) {
   const el = document.createElement(tag);
   el.className = classes;
