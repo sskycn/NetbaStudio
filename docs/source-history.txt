@@ -1,0 +1,49 @@
+361ef0e9f8a1c1a932df3ca80062ab8ca6a24972 2026-12-31 Isolate pending Studio panels and verify four reusable purchasing controls across projects
+69b79b8a377548a0cad962b0872a12663cf4f35d 2026-12-31 Guard purchasing snapshots and add incremental detail editing, reusable controllers and Studio business modules
+776fcba47fe51a67912cd05e532a0b666b08227a 2026-12-31 Reuse SWC declaration spans and canvas controls for local numeric edits
+acfc574a8aa17cb8ce52794b40f1c2b79f50834a 2026-12-31 Keep binding and action headings in sync with the selected element
+567cc5adb848d54dfbd27d429ae2369207125c36 2026-12-31 Verify static instance references on copy, preserve source locks and share the favorites handler
+32f74f25601389e7739a2fc465bb7ee78dbe81d1 2026-12-31 Localize bound table headings and ship purchasing under application examples
+33cdb10cf18b3acc2094f5cded26b9e1c055dac3 2026-12-31 Extend Studio visual workflows, reconcile inventory conflicts and ship verified purchase approvals
+d9116d331583600d83b6de8f66ac5973e1db1c39 2026-12-31 Export the effective Studio delivery configuration for reproducible standalone publication
+019fc15f4e43a02b439843edb48a99a2d941ab2b 2026-12-31 Defer dependent GETs until selection and commit inventory filters once
+0c707a3ee8e4b1173b66dc67ab076a6eb55043f5 2026-12-31 Verify durable order receipts, page inventory reports and add reviewed Studio history, publication and visual calculations
+1c20e1edab517d3e288e1dc6f2754a0d029d34fa 2026-12-31 Keep Studio actions stationary when asynchronous content arrives during a click
+36c149b5c0c7aab818c8d7935599e0cd89c66be1 2026-12-31 Restrict inventory release inputs and cancel superseded Studio previews under queue pressure
+4bebdf928299e337eb101178450d6588cb1edc66 2026-12-31 Coalesce Markdown previews, skip project reads and preserve front matter line endings
+bf8185e6462420bdee945697289c239b860e5bc1 2026-12-31 Guard Studio application publication, share native Markdown builds and reconcile immutable inventory submissions
+729d060788238f9594a5348343ff1a9c1a071227 2026-12-30 Check portable component slots independently of canvas editing locks and validate route and line inputs
+8c4517c5b7bf3383db4c401e5061979eb88793ca 2026-12-30 Harden typed Studio data and batch operations, add application authoring and verified delivery
+69834a65b8fe3dfb8762711c705b7cc8d437b653 2026-12-30 Skip text nodes when reopening or locating data bindings
+9df6fc18ef6e263988c650772a9232c2b296e731 2026-12-30 Support replaceable detail URLs and local table controls for stock views
+b70a9b617f3459cba78358a0139ab6eebffdda2a 2026-12-30 Inject the project HTTP transport at the generated adapter boundary
+18fe4b9e3e6960596b63e9685faeac04c909e505 2026-12-30 Share typed Studio contracts and schedule data bindings, routes and inventory actions
+c05beccf4e616a1dc9b36bd0c7f0dac1afd9ecc8 2026-12-30 Enable data actions only when the restored page can receive them
+ea31af288d8055ed0d657c1d26934f55ac890de9 2026-12-30 Reuse mounted canvas styles and stable tree ranges on inspector edits
+9aea6c7bb15d5bdb7f4586846ff0f8866dad52f7 2026-12-30 Bound queued Studio draft snapshots and keep canvas handles stable across saves
+384f60c66d4ad676711a25569b493126946018cb 2026-12-30 Isolate bulk table selection and preserve visibility through loading, retries and recovery
+f140e7379f1c910f7c53ddfdb102edd28198f6d9 2026-12-30 Add source-driven Studio data bindings, API actions and product workflows, and guard draft saves
+f65ad69c5d8db427193a3cabdbf1267e6390794f 2026-12-30 Release previous canvas trees and track retained JS heap and DOM nodes in CI
+24dec586f989c9eb01ffcddc4edda487dd5d81df 2026-12-30 Reuse verified HTML spans across inspector edits and measure title and spacing latency
+cda421a350be5a7ca106dd290c590fa493ed9ac8 2026-12-30 Coordinate Studio recovery and linked edits, refine responsive design and add page diagnostics
+274a2ef724ceb43f026bb0a4b4a8b38e45be0420 2026-12-30 Protect Studio drafts and coordinate source edits, visual layout and isolated previews
+78ec13fcc1ab7afdb12e49793a5b2c0bafd42162 2026-12-30 Add a source-driven Studio workbench with reviewed file transactions and responsive canvas editing
+494d2e45b40dbc0e1bdd50fe4f31e91d878c007b 2026-12-30 Add verified offline upgrades, extend Studio editing and stream build graph checks
+c56e92cf3fabec6a76e83a09cc322ff2b57ec21b 2026-12-30 Persist verified build graphs and edit handwritten pages safely in Studio
+bff0fa41e167015756a7a0f81792820015320b2e 2026-12-30 Extend native Studio, template bindings and project delivery
+4e617e77749e3b1fa4cf5b60169921033fa8e356 2026-12-30 Bound compression memory and preload eager shared modules
+24594499ccbb48b9f888ebe754b306c213fce29f 2026-12-29 Speed up native builds and notify live pages on publication
+833d6d93d7e6d493551731a046d7e9a3fd02ebe2 2026-12-29 fix(toolchain): audit rendered SSG, scope live reload and validate Studio dependencies
+1be0825e3cb97716790f230270552f72a9286255 2026-12-29 feat(toolchain): verify the seven-stage audit and ship native project fixes in 0.13.0
+45b9629fd07845ec6f09fbb9bb3cf148890f850b 2026-12-29 release: verify NetbaUI 0.12.0 workflows, package compatibility and upgrades
+f3f8ea4a6625f264c281193af79f594fa1c31f4f 2026-12-29 feat(studio): compose responsive static pages with reviewed source and undo history
+2eaabea7a25cce8b7ded2563093b58ec0c8d1d37 2026-12-29 feat(data): add opt-in local state, cancellable resources and typed API mappings
+3a94938613d5370d63a98108396ac74d2a2afa0b 2026-12-29 refactor(toolkit): unify project settings, URL handling and native build reports
+afda3e2824893bca5b23f1e5c225442e6936972c 2026-12-29 fix(studio): show dictionary retry controls only on failed reads
+0cdae9cffb643e7bc422cea0c089c0f7cef7766c 2026-12-29 feat(studio): configure dictionaries, related GET lists and cascading selects
+2f141319b7f29b882b4a8602f989a4b5e675fa3d 2026-12-29 feat(studio): design generated pages and retain custom controls across OpenAPI sync
+28b420ce3777c144958d5bb2b39fd3b047e7752f 2026-12-29 feat(studio): visually edit and sync OpenAPI batch manifests
+c04963e1ba9b2a9a1cdc3421cc8955935b17f41d 2026-12-29 feat(cli): generate and sync OpenAPI pages and menus with CI checks
+c38328a81b8c6b1446f43af31c19546e8b642bcd 2026-12-29 fix(studio): honor dev proxy settings while keeping loopback imports local
+e1cba18e30e1aec3e46b736557cf965bdab5df94 2026-12-29 feat(studio): import OpenAPI JSON or YAML by URL and sync generated pages
+8a4d5915dfa0421772b1c9dbf05da62e36346d42 2026-12-29 feat(dev): preview themes and generate OpenAPI operation pages in NetbaUI Studio
