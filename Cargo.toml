@@ -6,21 +6,9 @@ publish = false
 description = "Netba Studio, the local IDE for the Netba ecosystem"
 repository = "https://github.com/sskycn/NetbaStudio"
 
-[lib]
-name = "netba_tools"
-
-[features]
-default = ["studio"]
-studio = [
-    "dep:tiny_http", "dep:ctrlc",
-    "dep:swc_css_ast",
-    "dep:swc_css_parser",
-    "dep:swc_css_visit",
-    "dep:swc_ecma_ast",
-    "dep:swc_ecma_parser",
-    "dep:swc_ecma_transforms_base",
-    "dep:swc_ecma_visit",
-]
+[[bin]]
+name = "netba-studio-host"
+path = "src/host.rs"
 
 [profile.release]
 # Keep dependency code compact without repeating LLVM work at every CLI link.
@@ -30,7 +18,7 @@ codegen-units = 1
 
 # Bound LLVM memory per unit. Keep the generic encoders in a separate
 # speed-optimized crate so compiler edits do not instantiate them again.
-[profile.release.package.netbaui-compiler]
+[profile.release.package.netba-compiler]
 opt-level = "s"
 codegen-units = 8
 strip = "symbols"
@@ -59,27 +47,23 @@ codegen-units = 8
 strip = "symbols"
 
 [dependencies]
-netbaui-compiler = { git = "https://github.com/sskycn/netbaui.git", rev = "9e668bb47b21f2b71fec909b59d0bacd5036e9fc", features = ["project"] }
+netba-tools = { git = "https://github.com/sskycn/netbacli.git", rev = "b906412017d281d3e59f61cd1bddeca360b2d175", features = ["editor-api"] }
 serde = { version = "1", features = ["derive"] }
 swc_common = "=28.0.0"
 swc_html_ast = "=28.0.0"
 swc_html_parser = "=28.0.0"
-swc_css_ast = { optional = true, version = "=28.0.0" }
-swc_css_parser = { optional = true, version = "=28.0.0" }
-swc_ecma_ast = { optional = true, version = "31.0.0" }
-swc_ecma_parser = { optional = true, version = "48.0.0", default-features = false, features = ["typescript"] }
-swc_ecma_transforms_base = { optional = true, version = "52.0.0" }
-base64 = { version = "0.23" }
-ctrlc = { optional = true, version = "3.5", features = ["termination"] }
-tiny_http = { optional = true, version = "0.12" }
-saphyr-parser = { version = "0.5" }
-ureq = { version = "3.6", default-features = false, features = ["rustls", "socks-proxy"] }
+swc_css_ast = { version = "=28.0.0" }
+swc_css_parser = { version = "=28.0.0" }
+swc_ecma_ast = { version = "31.0.0" }
+swc_ecma_parser = { version = "48.0.0", default-features = false, features = ["typescript"] }
+swc_ecma_transforms_base = { version = "52.0.0" }
+ctrlc = { version = "3.5", features = ["termination"] }
+tiny_http = { version = "0.12" }
 url = { version = "2" }
-getrandom = { version = "0.4" }
-indexmap = { version = "2", features = ["serde"] }
-swc_css_visit = { optional = true, version = "=28.0.0" }
-swc_ecma_visit = { optional = true, version = "31.0.0" }
-percent-encoding = { version = "2" }
+swc_css_visit = { version = "=28.0.0" }
+swc_ecma_visit = { version = "31.0.0" }
 serde_json = { version = "1", features=["preserve_order"] }
-sha2 = { version = "0.11" }
-tempfile = { version = "3" }
+
+tempfile = "3"
+
+[workspace]

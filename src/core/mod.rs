@@ -1,7 +1,7 @@
 pub(crate) mod projects;
 pub(crate) mod server;
 use crate::{Development, ProjectOptions};
-use netbaui_compiler::{
+use netba_tools::compiler::{
     BuildReport,
     dev_support::{self, Event, Preview},
 };
@@ -27,10 +27,9 @@ pub fn run(
 ) -> Result<(), String> {
     let development = Development::open(&mut options, serve, reload)?;
     let stop = development.sender();
-    ctrlc::set_handler(move || {
+    on_shutdown(move || {
         let _ = stop.send(Message::Stop);
-    })
-    .map_err(|e| e.to_string())?;
+    })?;
     let studio = editor
         .then(|| server::Studio::start(options, &development.project, development.sender(), None))
         .transpose()?;
@@ -43,6 +42,8 @@ pub(crate) fn worker(
 ) -> Result<(), String> {
     development.run(|event, project, preview| {
         match event {
+            Event::Preview(url) => println!("{url}"),
+            Event::Warning(message) => eprintln!("{message}"),
             Event::Ready => {
                 if let (Some(ready), Some(editor)) = (&ready, &studio) {
                     ready
@@ -51,8 +52,9 @@ pub(crate) fn worker(
                 }
             }
             Event::Built(result) => {
-                if let Ok(report) = result {
-                    self::report(report);
+                match result {
+                    Ok(report) => self::report(report),
+                    Err(e) => eprintln!("{e}"),
                 }
                 if let Some(editor) = &mut studio {
                     match result {
@@ -74,4 +76,17 @@ pub(crate) fn worker(
 pub(crate) fn editor_error(error: String) -> serde_json::Value {
     let diagnostic = crate::diagnostic::Issue::new(error, "error", "NB8001");
     serde_json::json!({"error":diagnostic.message,"diagnostic":diagnostic})
+}
+
+fn on_shutdown(stop: impl Fn() + Send + Sync + 'static) -> Result<(), String> {
+    let stop = std::sync::Arc::new(stop);
+    #[cfg(windows)]
+    if std::env::var_os("NETBA_STUDIO_PARENT_PIPE").is_some() {
+        let stop = stop.clone();
+        std::thread::spawn(move || {
+            let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+            stop();
+        });
+    }
+    ctrlc::set_handler(move || stop()).map_err(|e| e.to_string())
 }

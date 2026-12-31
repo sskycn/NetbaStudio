@@ -4,13 +4,11 @@ use super::server::{Studio, header_is, respond};
 use crate::core::{Message, worker};
 use crate::{
     StudioResult as Result, nonce,
-    workspace::{
-        projects::{CONFIG, project_dir, valid},
-        store,
-    },
+    projects::{CONFIG, project_dir, valid},
+    workspace::store,
 };
-use netbaui_compiler::dev_support::Preview;
-use netbaui_compiler::{Project, ProjectOptions};
+use netba_tools::compiler::dev_support::Preview;
+use netba_tools::compiler::{Project, ProjectOptions};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -198,7 +196,7 @@ pub(crate) fn run(root: &Path, ui_root: Option<PathBuf>) -> Result<()> {
     let token = nonce()?;
     let index = include_str!("../../web/projects.html").replace("SESSION_TOKEN", &token);
     let stop = server.clone();
-    ctrlc::set_handler(move || stop.unblock()).map_err(|e| e.to_string())?;
+    super::on_shutdown(move || stop.unblock())?;
     println!("Netba Studio Projects: {origin}/");
     for mut req in server.incoming_requests() {
         if !header_is(&req, "Host", &host) {

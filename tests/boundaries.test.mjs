@@ -7,13 +7,14 @@ import {root} from './kit.mjs';
 
 test('Studio modules use the public SDK and keep native dependencies one-way',()=>{
   const manifest=readFileSync(join(root,'Cargo.toml'),'utf8');
-  assert.match(manifest,/netbaui-compiler = \{ git = "https:\/\/github.com\/sskycn\/netbaui.git", rev = "[a-f0-9]{40}"/);
-  assert.doesNotMatch(manifest,/netbaui-compiler[^\n]*\bpath\s*=/);
-  assert.doesNotMatch(manifest,/\[\[bin\]\]/);
-  for (const file of ['src/main.rs','src/tools/cli.rs','scripts/pack.mjs']) {
+  assert.match(manifest,/netba-tools = .*netbacli\.git".*rev = "[a-f0-9]{40}".*editor-api/);
+  assert.doesNotMatch(manifest,/netbaui-compiler|path = "\.\./);
+  assert.match(manifest,/name = "netba-studio-host"/);
+  assert.doesNotMatch(manifest,/name = "netba"/);
+  for (const file of ['src/main.rs','src/tools','src/build','src/workspace','src/designer','templates']) {
     assert.ok(!existsSync(join(root,file)),file);
   }
-  const layers=['workspace','designer','build','tools','editor','core'];
+  const layers=['editor','core'];
   const src=join(root,'src');
   for(const path of readdirSync(src,{recursive:true}).filter(p=>p.endsWith('.rs'))) {
     const code=readFileSync(join(src,path),'utf8');
@@ -21,6 +22,11 @@ test('Studio modules use the public SDK and keep native dependencies one-way',()
     const owner=path.split(/[\\/]/)[0];
     if(!['core','editor'].includes(owner))assert.doesNotMatch(code,/include_(str|bytes)!\("[^"]*web\//,path);
     if(owner==='lib.rs') continue;
+    if(owner==='host.rs') {
+      assert.match(code,/--netba-session-v1/);
+      assert.doesNotMatch(code,/\b(editor|tools|designer)::/);
+      continue;
+    }
     for(const dependency of layers.slice(layers.indexOf(owner)+1)) {
       assert.doesNotMatch(code,new RegExp('\\b'+dependency+'::'),path+' depends on '+dependency);
     }

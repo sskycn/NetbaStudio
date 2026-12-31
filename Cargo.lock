@@ -936,39 +936,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "netbastudio"
+name = "netba-compiler"
 version = "0.1.0"
-dependencies = [
- "base64",
- "ctrlc",
- "getrandom 0.4.4",
- "indexmap",
- "netbaui-compiler",
- "percent-encoding",
- "saphyr-parser",
- "serde",
- "serde_json",
- "sha2",
- "swc_common",
- "swc_css_ast",
- "swc_css_parser",
- "swc_css_visit",
- "swc_ecma_ast",
- "swc_ecma_parser",
- "swc_ecma_transforms_base",
- "swc_ecma_visit",
- "swc_html_ast",
- "swc_html_parser",
- "tempfile",
- "tiny_http",
- "ureq",
- "url",
-]
-
-[[package]]
-name = "netbaui-compiler"
-version = "0.1.0"
-source = "git+https://github.com/sskycn/netbaui.git?rev=9e668bb47b21f2b71fec909b59d0bacd5036e9fc#9e668bb47b21f2b71fec909b59d0bacd5036e9fc"
+source = "git+https://github.com/sskycn/netbacli.git?rev=b906412017d281d3e59f61cd1bddeca360b2d175#b906412017d281d3e59f61cd1bddeca360b2d175"
 dependencies = [
  "base64",
  "indexmap",
@@ -1005,9 +975,54 @@ dependencies = [
 ]
 
 [[package]]
+name = "netba-tools"
+version = "0.1.0"
+source = "git+https://github.com/sskycn/netbacli.git?rev=b906412017d281d3e59f61cd1bddeca360b2d175#b906412017d281d3e59f61cd1bddeca360b2d175"
+dependencies = [
+ "base64",
+ "getrandom 0.4.4",
+ "indexmap",
+ "netba-compiler",
+ "percent-encoding",
+ "saphyr-parser",
+ "serde",
+ "serde_json",
+ "sha2",
+ "swc_common",
+ "swc_html_ast",
+ "swc_html_parser",
+ "tempfile",
+ "ureq",
+ "url",
+]
+
+[[package]]
+name = "netbastudio"
+version = "0.1.0"
+dependencies = [
+ "ctrlc",
+ "netba-tools",
+ "serde",
+ "serde_json",
+ "swc_common",
+ "swc_css_ast",
+ "swc_css_parser",
+ "swc_css_visit",
+ "swc_ecma_ast",
+ "swc_ecma_parser",
+ "swc_ecma_transforms_base",
+ "swc_ecma_visit",
+ "swc_html_ast",
+ "swc_html_parser",
+ "tempfile",
+ "tiny_http",
+ "url",
+]
+
+[[package]]
 name = "netbaui-encoding"
 version = "0.1.0"
-source = "git+https://github.com/sskycn/netbaui.git?rev=9e668bb47b21f2b71fec909b59d0bacd5036e9fc#9e668bb47b21f2b71fec909b59d0bacd5036e9fc"
+source = "git+https://github.com/sskycn/netbacli.git?rev=b906412017d281d3e59f61cd1bddeca360b2d175#b906412017d281d3e59f61cd1bddeca360b2d175"
 dependencies = [
  "brotli",
  "flate2",

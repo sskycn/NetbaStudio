@@ -6,7 +6,8 @@ import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {binary,ui} from '../tests/kit.mjs';
 import {development,studioHeaders} from '../tests/studio-workspace.mjs';
-import {sha} from './runtime.mjs';
+import {createHash} from 'node:crypto';
+const sha = data => createHash('sha256').update(data).digest('hex');
 
 assert.ok(process.argv[2],'Pass an archived netbaui-rs executable');
 const legacy=resolve(process.argv[2]);

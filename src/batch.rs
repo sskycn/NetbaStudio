@@ -1,6 +1,5 @@
 //! Editor access to the default, project-local batch. Reads go through the
 //! import worker. The build worker remains the only writer.
-use super::{Batch, Digests, Origin, Report, Source, suggested};
 use crate::{
     StudioResult as Result,
     designer::contract::Contract,
@@ -10,7 +9,8 @@ use crate::{
     designer::sync,
     workspace::store::{self, Plan, Workspace, hash},
 };
-use netbaui_compiler::ProjectOptions;
+use netba_tools::compiler::ProjectOptions;
+use netba_tools::designer::openapi::{Batch, Digests, Origin, Report, Source, suggested};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::{Component, Path};
@@ -102,12 +102,16 @@ pub(crate) fn design(ws: &Workspace, body: &[u8]) -> Result<Value> {
     let origin = Origin::resolve(&source.input, &ws.root, &ws.root)?;
     let (doc, _, _) = source.parse(&origin)?;
     let mut report = Report::default();
-    let mut page =
-        super::select_pages(&source, &origin, &doc.groups, Some(ws), &mut report, |_| {
-            true
-        })?
-        .pop()
-        .ok_or("请选择页面操作")?;
+    let mut page = netba_tools::designer::openapi::select_pages(
+        &source,
+        &origin,
+        &doc.groups,
+        Some(ws),
+        &mut report,
+        |_| true,
+    )?
+    .pop()
+    .ok_or("请选择页面操作")?;
     let endpoints = dictionary::endpoints(&doc.groups);
     if let Some(edited) = design {
         apply_design(&mut page, edited, &mut report)?;
@@ -307,7 +311,7 @@ pub(crate) fn review(
         {
             let ids = page.operations.iter().map(|op| op.id.clone()).collect();
             let changes = summary["changes"].take();
-            *summary = super::page_summary(page, &ids, &[]);
+            *summary = netba_tools::designer::openapi::page_summary(page, &ids, &[]);
             summary["changes"] = changes;
             let columns = page.columns.iter().filter(|f| f.visible).count();
             let buttons = page

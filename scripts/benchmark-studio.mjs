@@ -6,7 +6,7 @@ import {writeFileSync,mkdirSync} from 'node:fs';
 
 const edits=Number(process.env.STUDIO_BENCH_EDITS ?? 300);
 if(!Number.isSafeInteger(edits) || edits<1)throw new Error('Expected a positive STUDIO_BENCH_EDITS');
-const browser=await chromium.launch();
+const browser=await chromium.launch({channel:process.env.NETBA_BROWSER_CHANNEL});
 async function retained(cdp){
   await cdp.send('HeapProfiler.collectGarbage');
   const {usedSize}=await cdp.send('Runtime.getHeapUsage');

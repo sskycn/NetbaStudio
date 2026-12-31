@@ -9,8 +9,8 @@ use crate::{
         media,
     },
 };
-use netbaui_compiler::ProjectOptions;
-use netbaui_compiler::{BuildRequest, Project, dev_support::Preview};
+use netba_tools::compiler::ProjectOptions;
+use netba_tools::compiler::{BuildRequest, Project, dev_support::Preview};
 use serde_json::{Value, json};
 
 const LIMIT: usize = 4 * 1024 * 1024;

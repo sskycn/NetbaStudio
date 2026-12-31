@@ -2,6 +2,10 @@
 
 For the subsequent workspace, module lifecycle and headless tool changes, see [current architecture](architecture.md).
 
+## Standalone host and shared development tools
+
+At Studio 9bd9085 the SDK and command operations still lived in separate upstream repositories. NetbaCLI b906412 now owns the compiler and netba-tools. Studio pins that revision, builds its own editor host and validates the shared runtime. See [current integration and rollback](netbacli.md). The following sections document earlier revisions.
+
 ## Source audit and rollout plan
 
 The baseline is NetbaUI 0.13.0, commit `361ef0e9f8a1c1a932df3ca80062ab8ca6a24972`.

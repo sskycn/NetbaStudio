@@ -4,7 +4,7 @@
 
 ## 审核结论
 
-基线为 NetbaStudio `a8b73d9`，NetbaUI SDK 继续锁定 `f163d5a`。旧版在异步读取结束后直接激活文件，忙碌时直接丢弃刷新请求，写入后又逐一读取磁盘。回归用例通过延迟文件读取、叠加刷新、注入状态请求失败复现了这些问题。所有读写验证都使用临时项目。
+基线为 NetbaStudio `a8b73d9`，当时的 NetbaUI SDK 锁定 `f163d5a`。旧版在异步读取结束后直接激活文件，忙碌时直接丢弃刷新请求，写入后又逐一读取磁盘。回归用例通过延迟文件读取、叠加刷新、注入状态请求失败复现了这些问题。所有读写验证都使用临时项目。
 
 | 模块 | 文件与职责 |
 | --- | --- |
@@ -55,23 +55,23 @@
 
 结束 `watch` 或 `dev` 后，先运行 `build` 再运行 `check --deep`。开发模式和生产模式的资源名称可能不同，直接核对开发产物可能报 `NB2001`。
 
-Cargo 包仍为 `netbastudio`，库目标为 `netba_tools`。禁用默认的 `studio` 功能即可构建无界面工具库，排除编辑器 HTTP 服务、内置前端、交互式设计和项目管理入口。生成、引用更新、审阅事务与恢复保护继续共享。
+Studio 生成 netba-studio-host。只接收 `--netba-session-v1` 和序列化的 EditorSession。依赖方向为 Studio → netba-tools → netba-compiler，后两个包来自同一 NetbaCLI Git 提交。editor-api 提供编辑器使用的公开类型，浏览器资源、会话、草稿和交互式审阅保留在 Studio。
 
 1. 在 NetbaCLI 适配器中调用 `execute(ProjectOptions, Command)`，覆盖 init、build、check、test、openapi、upgrade、content 和 publish。调用方显式传入工作目录与匹配的运行库。
 2. 通过 `Development::open` 复用 watch 和 dev。宿主订阅 Ready、Built、Request 事件，自行管理退出信号和 `Message::Stop`。Studio 继续负责可视化交互、编辑会话及草稿恢复。
 3. 对照现有命令的参数、文本、JSON、退出码与产物。成功、失败和检查待处理分别对应 0、1、2。保留 SDK 原诊断码，参数、编辑器和 OpenAPI 的兜底码分别为 NB5002、NB8001、NB8002。
-4. Netba CLI 锁定本库和 SDK 的版本，负责完整包和无界面包的发布。
+4. Studio 锁定 NetbaCLI 的 Git 提交，单独发布宿主。CLI 可选打包已编译的宿主。
 
 ```sh
-cargo clippy --release --locked --no-default-features --lib -- -D warnings
-cargo test --release --locked --no-default-features --lib --test tools
+cargo clippy --release --locked --all-targets -- -D warnings
+cargo test --release --locked --all-targets
 pnpm build
 pnpm test
 pnpm test:browser tests/concurrency.spec.mjs --project chromium
 pnpm benchmark
 ```
 
-CI 在三平台执行 Rust、Node 和集成测试。三平台从隔离源码树验证无界面工具库。Windows 和 macOS 增加 Chromium 基础场景，macOS 另跑 WebKit 基础场景，Linux 跑完整的 Chromium、Firefox 和 WebKit。基准涵盖连续编辑、已打开文件切换、资源保留和大列表过滤。标签切换延迟统计同步点击处理时间，绘制性能另行测量。
+CI 在三平台执行 Rust、Node 和集成测试。宿主与 CLI 分别从各自的源码构建。Windows 和 macOS 增加 Chromium 基础场景，macOS 另跑 WebKit 基础场景，Linux 跑完整的 Chromium、Firefox 和 WebKit。基准涵盖连续编辑、已打开文件切换、资源保留和大列表过滤。标签切换延迟统计同步点击处理时间，绘制性能另行测量。
 
 在本次 macOS 测试机上，单个 WebKit 进程连续打开第 64 个页面时会出现导航超时，纯静态 HTML 对照也能复现。可用以下命令分四组运行全部用例，每组启动新进程并单独保留失败记录。
 

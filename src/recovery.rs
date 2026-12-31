@@ -5,34 +5,13 @@ use crate::{
     workspace::files,
     workspace::store::{Workspace, hash, target},
 };
-use serde::{Deserialize, Serialize};
-#[cfg(feature = "studio")]
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::HashSet, fs, io::Write, path::Path};
-#[cfg(feature = "studio")]
 use tempfile::NamedTempFile;
 
-#[cfg(feature = "studio")]
 const CAP: usize = 64 * 1024 * 1024;
-const BAD: &str = "草稿索引或文件已损坏，请保留原文件并检查浏览器草稿";
-#[derive(Serialize, Deserialize, Clone)]
-struct Version {
-    entry: String,
-    session: String,
-    version: u64,
-    time: u64,
-    key: String,
-    bytes: usize,
-    active: bool,
-    digest: Option<String>,
-}
-#[derive(Default, Serialize, Deserialize, Clone)]
-struct Index {
-    revision: u64,
-    records: Vec<Version>,
-}
 #[derive(Deserialize)]
-#[cfg(feature = "studio")]
 struct Update {
     entry: String,
     parent: Option<u64>,
@@ -42,7 +21,6 @@ struct Update {
     time: u64,
 }
 #[derive(Deserialize)]
-#[cfg(feature = "studio")]
 struct Request {
     version: Option<u64>,
     key: Option<String>,
@@ -52,10 +30,6 @@ struct Request {
     prune: Option<String>,
     stamp: Option<String>,
 }
-fn failure(e: impl std::fmt::Display) -> String {
-    format!("本地草稿不可用 · {e}")
-}
-#[cfg(feature = "studio")]
 fn publish(dir: &Path, file: &str, bytes: &[u8]) -> Result<()> {
     let path = target(dir, file)?;
     let mut tmp = NamedTempFile::new_in(dir).map_err(failure)?;
@@ -64,7 +38,6 @@ fn publish(dir: &Path, file: &str, bytes: &[u8]) -> Result<()> {
     tmp.persist(path).map_err(failure)?;
     Ok(())
 }
-#[cfg(feature = "studio")]
 fn blob(dir: &Path, v: &Version) -> Result<Value> {
     if v.key.len() != 64
         || !v.key.bytes().all(|b| b.is_ascii_hexdigit())
@@ -82,32 +55,6 @@ fn blob(dir: &Path, v: &Version) -> Result<Value> {
     }
     serde_json::from_str(&s).map_err(failure)
 }
-fn load(dir: &Path, name: &str) -> Result<Index> {
-    let p = target(dir, name)?;
-    if p.metadata().map_err(failure)?.len() > 4 * 1024 * 1024 {
-        return Err(BAD.into());
-    }
-    let index: Index = serde_json::from_slice(&fs::read(p).map_err(failure)?).map_err(failure)?;
-    let mut ids = HashSet::new();
-    if index.records.len() > 2048
-        || index.revision > 9_007_199_254_740_991
-        || index.records.iter().any(|v| {
-            !files::valid(&v.entry)
-                || !files::source_file(&v.entry)
-                || v.version >= index.revision
-                || !ids.insert(v.version)
-                || v.bytes > 16 * 1024 * 1024
-                || v.key.len() != 64
-                || !v.key.bytes().all(|c| c.is_ascii_hexdigit())
-                || v.session.len() != 32
-                || !v.session.bytes().all(|c| c.is_ascii_hexdigit())
-        })
-    {
-        return Err(BAD.into());
-    }
-    Ok(index)
-}
-#[cfg(feature = "studio")]
 fn trim(index: &mut Index) -> Result<()> {
     let mut bytes = 0;
     let mut counts = std::collections::HashMap::new();
@@ -133,10 +80,6 @@ fn trim(index: &mut Index) -> Result<()> {
     index.records.truncate(2048);
     Ok(())
 }
-fn stamp(index: &Index) -> Result<String> {
-    Ok(hash(&serde_json::to_string(index).map_err(failure)?))
-}
-#[cfg(feature = "studio")]
 fn summary(index: &Index, recovered: bool) -> Result<Value> {
     let used: usize = index.records.iter().map(|v| v.bytes).sum();
     Ok(
@@ -144,69 +87,6 @@ fn summary(index: &Index, recovered: bool) -> Result<Value> {
         "stamp":stamp(index)?,"used":used,"capacity":CAP,"limit":2048}),
     )
 }
-fn locked(ws: &Workspace) -> Result<(fs::File, std::path::PathBuf, Index, bool)> {
-    let folder = format!(".netbaui/drafts/{}", hash(&ws.src));
-    let dir = target(&ws.root, &folder)?;
-    if !dir.try_exists().map_err(failure)? {
-        fs::create_dir_all(&dir).map_err(failure)?;
-        let ignore = target(&ws.root, ".netbaui/drafts/.gitignore")?;
-        if let Ok(mut file) = fs::File::create_new(ignore) {
-            file.write_all(b"*\n").map_err(failure)?;
-        }
-    }
-    let dir = target(&ws.root, &folder)?;
-    let guard = fs::File::options()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(target(&dir, "lock")?)
-        .map_err(failure)?;
-    guard.lock().map_err(failure)?;
-    let mut recovered = false;
-    let index = if !target(&dir, "index.json")?.try_exists().map_err(failure)?
-        && !target(&dir, "previous.json")?
-            .try_exists()
-            .map_err(failure)?
-    {
-        Index::default()
-    } else {
-        load(&dir, "index.json").or_else(|_| {
-            recovered = true;
-            load(&dir, "previous.json")
-        })?
-    };
-    Ok((guard, dir, index, recovered))
-}
-pub(crate) fn ensure_clean(ws: &Workspace, entries: &[String]) -> Result<()> {
-    lock_clean(ws, entries).map(drop)
-}
-pub(crate) fn lock_clean(ws: &Workspace, entries: &[String]) -> Result<fs::File> {
-    let (guard, _, index, recovered) = locked(ws)?;
-    if recovered
-        || index
-            .records
-            .iter()
-            .any(|v| v.active && entries.contains(&v.entry))
-    {
-        return Err("存在活动草稿或恢复中的索引，已阻止清理".into());
-    }
-    Ok(guard)
-}
-pub(crate) fn current_stamp(ws: &Workspace) -> Result<String> {
-    let (_lock, _, index, _) = locked(ws)?;
-    stamp(&index)
-}
-// Hold this guard across publication so a second dev process cannot change
-// the draft heads between validation and the final file transaction.
-pub(crate) fn verify(ws: &Workspace, expected: &str) -> Result<fs::File> {
-    let (guard, _, index, _) = locked(ws)?;
-    if stamp(&index)? != expected {
-        return Err("草稿版本已变化，请刷新后重新审阅".into());
-    }
-    Ok(guard)
-}
-#[cfg(feature = "studio")]
 pub(crate) fn handle(ws: &Workspace, body: &[u8]) -> Result<Value> {
     let req: Request = serde_json::from_slice(body).map_err(failure)?;
     if req.changes.is_empty()
@@ -316,3 +196,6 @@ pub(crate) fn handle(ws: &Workspace, body: &[u8]) -> Result<Value> {
     }
     summary(&index, recovered)
 }
+
+pub(crate) use netba_tools::workspace::recovery::verify;
+use netba_tools::workspace::recovery::{BAD, Index, Version, failure, locked, stamp};

@@ -108,12 +108,7 @@ can use separate IDs. No project script or external plugin is loaded.
 
 ## Native interface and CLI migration
 
-The Cargo package remains `netbastudio`. The library target is `netba_tools`.
-Use `default-features = false` for a headless consumer. The `studio` feature
-includes the editor HTTP host, browser assets, project manager, interactive
-source and design helpers, and draft editing endpoints. The headless toolchain
-still checks the journal to protect user edits. Shared document generation,
-link rewriting, review staging, history and rollback stay in one implementation.
+Studio builds netba-studio-host. It accepts a serialized EditorSession through --netba-session-v1. Studio pins netba-tools with editor-api, which in turn uses netba-compiler from the same NetbaCLI revision. The shared tools protect drafts during writes. The browser UI, HTTP host, interactive batch operations and journal mutations stay here.
 
 | API | Contract |
 | --- | --- |
@@ -132,15 +127,15 @@ responses keep NB8001 as their fallback. OpenAPI keeps its versioned report,
 diagnostics and NB8002 fallback. Consumers must check status as well as the
 payload. No credentials or draft contents belong in diagnostic logs.
 
-Netba CLI links this library directly and packages the full and headless kits. Studio ships no executable.
+The host ships independently. Netba CLI can optionally bundle a prebuilt editor without linking the Studio crate.
 
 The [migration checklist](netbacli.md) lists files, compatibility cases and rollback gates.
 
 ## Verification
 
 ```sh
-cargo clippy --release --locked --no-default-features --lib -- -D warnings
-cargo test --release --locked --no-default-features --lib --test tools
+cargo clippy --release --locked --all-targets -- -D warnings
+cargo test --release --locked --all-targets
 pnpm build
 pnpm test
 pnpm test:browser tests/concurrency.spec.mjs --project chromium

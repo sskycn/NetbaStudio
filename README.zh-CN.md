@@ -6,7 +6,7 @@ Netba Studio 是面向 Netba 生态的本地集成开发环境。首个产品模
 
 ## 安装与使用
 
-安装 [Netba CLI](https://github.com/sskycn/netbacli) 完整包。用同名 .sha256 文件核对压缩包，解压到独立目录，将该目录加入 PATH。保留可执行文件、manifest.json 和 ui/ 的相对位置。Windows 使用 netba.exe。运行安装包无需源码、Node.js 或 Rust。仅打开可信项目。
+安装 [Netba CLI](https://github.com/sskycn/netbacli) 和匹配的 Studio 宿主。用各自的 .sha256 文件核对安装包。将 netba、ui/、manifest.json 和 netba-studio-host 放在同一个新目录中，把该目录加入 PATH。Windows 程序带 .exe 后缀。也可将 NETBA_STUDIO_BIN 设为宿主的绝对路径。运行时无需 Node.js、Rust 或网络服务。仅打开可信项目。
 
 ```sh
 netba studio init demo --template shell
@@ -18,7 +18,7 @@ netba studio dev --reload
 
 ## 从源码构建
 
-首次构建需要访问依赖仓库和 Cargo.toml 锁定的 NetbaUI Git 提交。使用 Rust 1.100.0、Node.js 24.22.3、pnpm 12.4.1 和 tar。
+首次构建需要访问依赖仓库和 Cargo.toml 锁定的 NetbaCLI Git 提交。使用 Rust 1.100.0、Node.js 24.22.3、pnpm 12.4.1 和 tar。
 
 ```sh
 rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
@@ -26,12 +26,12 @@ export RUSTUP_TOOLCHAIN=1.100.0
 npm install --global pnpm@12.4.1
 pnpm install --frozen-lockfile
 pnpm build
-NETBASTUDIO_SOURCE="$PWD" node ../netbacli/scripts/build.mjs
+node ../netbacli/scripts/build.mjs
+export NETBA_STUDIO_BIN="$PWD/kit/netba-studio-host"
 export PATH="$PWD/../netbacli/kit:$PATH"
 netba studio --version
 cargo test --release --locked
-cargo test --release --locked --no-default-features --lib --test tools
-node scripts/check-headless.mjs
+node scripts/build.mjs --pack
 pnpm test
 pnpm exec playwright install chromium webkit
 # Linux 另执行 pnpm exec playwright install firefox
@@ -39,11 +39,11 @@ pnpm test:browser
 pnpm benchmark
 ```
 
-`pnpm build` 只在 `kit/` 中准备 SDK 测试资源。上述联调步骤假定 netbacli 仓库与本仓库同级。也可将 `NETBA_BIN` 设为已有完整包中 netba 的绝对路径。CI 直接链接本次提交的库源码。Netba CLI 统一负责参数解析与分发。升级 SDK 时更新 Cargo.toml 和 Cargo.lock，再用 `node scripts/build.mjs --update-runtime` 更新并审阅运行库清单。
+`pnpm build` 在 kit/ 生成宿主与测试资源。加上打包选项的脚本将独立宿主和校验文件放入 artifacts/，运行库由 Netba CLI 提供。上述命令以相邻的 CLI 仓库为例。也可设置 NETBA_BIN 指向已安装的 netba 绝对路径。升级 SDK 时更新 Cargo.toml 的提交和 Cargo.lock，重新构建并对照上一版工具包。宿主和 CLI 在修改项目前验证相同的版本、导出和文件摘要。
 
 ## 模块与扩展
 
-Core 负责本机服务和项目会话，Workspace 管理文件、配置、草稿与历史。UI Designer 负责页面设计、契约同步和变更计划。Editor 处理代码、源码范围与引用更新，Build 负责交付校验和发布。编译、监听、预览由 NetbaUI 公开 SDK 提供，调试使用浏览器开发工具。
+Core 负责本机服务和项目会话，Workspace 管理文件、配置、草稿与历史。UI Designer 负责页面设计、契约同步和变更计划。Editor 处理代码、源码范围与引用更新，Build 负责交付校验和发布。编译、监听、预览由 Netba CLI 公开 SDK 提供，调试使用浏览器开发工具。
 
 内置扩展在 web/core.js 注册，通过 web/extension.js 管理激活、取消与释放。后续 NetbaDB、NetbaServer 和 NetbaIoT 可按此入口接入独立视图，API 和数据绑定复用审阅流程，部署接在构建验证之后。当前不加载项目中的第三方插件。
 

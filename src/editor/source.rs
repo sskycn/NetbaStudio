@@ -6,7 +6,7 @@ use crate::{
     StudioResult as Result,
     workspace::store::{Plan, Workspace, hash},
 };
-use netbaui_compiler::ProjectOptions;
+use netba_tools::compiler::ProjectOptions;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use swc_html_ast::{Child, Namespace};

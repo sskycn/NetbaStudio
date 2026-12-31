@@ -1,11 +1,11 @@
 //! Separate loopback editor. Only the dev worker owns the project and writes files.
 use super::{Message, Preview};
 use crate::{
-    designer::content, designer::document, designer::generate, designer::openapi, designer::sync,
-    editor::impact, editor::source, editor::work, workspace::history, workspace::links,
-    workspace::recovery, workspace::store,
+    batch, designer::content, designer::document, designer::generate, designer::sync,
+    editor::impact, editor::source, editor::work, recovery, workspace::history, workspace::links,
+    workspace::store,
 };
-use netbaui_compiler::{BuildRequest, Manifest, Project, ProjectOptions};
+use netba_tools::compiler::{BuildRequest, Manifest, Project, ProjectOptions};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -37,7 +37,7 @@ fn respond_result(request: Request, error_status: u16, result: Result<Value>) {
 
 struct Review {
     plan: store::Plan,
-    batch: Option<openapi::editor::Guard>,
+    batch: Option<batch::Guard>,
 }
 
 pub(crate) struct Call {
@@ -68,7 +68,7 @@ fn edit(
     path: &str,
     body: &[u8],
 ) -> Result<Value> {
-    use openapi::editor;
+    use crate::batch as editor;
     if matches!(
         path,
         "/plan" | "/batch/plan" | "/source/plan" | "/work/plan"
@@ -152,7 +152,7 @@ fn edit(
 pub(crate) struct Studio {
     server: Arc<Server>,
     options: ProjectOptions,
-    pub diagnostic: Option<netbaui_compiler::Diagnostic>,
+    pub diagnostic: Option<netba_tools::compiler::Diagnostic>,
     routes: Vec<Value>,
 }
 
@@ -318,10 +318,7 @@ impl Studio {
                                 "text/javascript",
                                 include_bytes!("../../web/dictionaries.js"),
                             ),
-                            "/lookups.js" => (
-                                "text/javascript",
-                                include_bytes!("../../templates/lookups.js"),
-                            ),
+                            "/lookups.js" => ("text/javascript", generate::LOOKUPS_JS.as_bytes()),
                             "/designer.css" => {
                                 ("text/css", include_bytes!("../../web/designer.css"))
                             }
@@ -383,10 +380,7 @@ impl Studio {
                                 "text/javascript",
                                 include_bytes!("../../web/data-source.js"),
                             ),
-                            "/business.js" => (
-                                "text/javascript",
-                                include_bytes!("../../templates/business.js"),
-                            ),
+                            "/business.js" => ("text/javascript", generate::BUSINESS_JS.as_bytes()),
                             "/preview.js" => {
                                 ("text/javascript", include_bytes!("../../web/preview.js"))
                             }
@@ -396,14 +390,8 @@ impl Studio {
                             "/contract.js" => {
                                 ("text/javascript", include_bytes!("../../web/contract.js"))
                             }
-                            "/paging.js" => (
-                                "text/javascript",
-                                include_bytes!("../../templates/paging.js"),
-                            ),
-                            "/resource.js" => (
-                                "text/javascript",
-                                include_bytes!("../../templates/resource.js"),
-                            ),
+                            "/paging.js" => ("text/javascript", generate::PAGING_JS.as_bytes()),
+                            "/resource.js" => ("text/javascript", generate::RESOURCE_JS.as_bytes()),
                             "/example.json" => {
                                 ("application/json", include_bytes!("../../web/example.json"))
                             }

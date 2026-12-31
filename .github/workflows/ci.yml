@@ -52,14 +52,13 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo test --release --locked
-      - if: runner.os == 'Linux'
-        run: cargo clippy --release --locked --no-default-features --lib -- -D warnings
-      - name: Test the shared tools without the Studio source tree
-        run: node scripts/check-headless.mjs
-      - run: pnpm build
-      - name: Build Netba CLI against the checkout under test
-        env:
-          NETBASTUDIO_SOURCE: ${{ github.workspace }}
+      - run: node scripts/build.mjs --pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netba-studio-${{ matrix.os }}
+          path: artifacts/*.tar.gz*
+          if-no-files-found: error
+      - name: Build the standalone CLI
         run: node .netbacli/scripts/build.mjs
       - name: Use the new kit for integration tests
         shell: bash

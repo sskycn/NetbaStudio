@@ -1,13 +1,13 @@
 # Using Studio from Netba CLI
 
-[Netba CLI](https://github.com/sskycn/netbacli) builds and distributes the only executable, `netba`. Use the full kit for `netba studio dev` and `netba studio projects DIRECTORY`. Both kits run `netba ui build`, `netba ui dev`, `netba ui openapi` and the other non-interactive tools.
+[Netba CLI](https://github.com/sskycn/netbacli) supplies the netba command. Install the matching netba-studio-host alongside it, set NETBA_STUDIO_BIN to an absolute path, or register the host as studio. Use `netba studio` for visual editing and `netba studio projects DIRECTORY` for project management. Project commands such as build, check, dev, openapi, upgrade and publish can run with the CLI alone.
 
 ## Ownership
 
-The CLI parses options and manages signals, diagnostics, exit codes and packaging. Studio exposes `netba_tools` as a library. The host passes typed `ProjectOptions` and `Command` values to `execute`. OpenAPI uses `OpenApi` and `OpenApiMode`. The library validates runtime files, project ownership, review hashes, draft conflicts and writes. Disable the default `studio` feature to exclude the web editor and multi-project manager. See [architecture](architecture.md).
+Studio pins netba-tools from NetbaCLI in Cargo.toml. Its editor-api feature exposes project metadata, code generation, publishing transactions, review and recovery checks. The compiler is available through netba_tools::compiler. Studio retains interactive batch selection, draft writes, editor sessions, project browser and visual tools. Its host accepts a versioned EditorSession from the CLI. Both processes validate the runtime before project writes. See [architecture](architecture.md).
 
 ## Integration and rollback
 
-Build the fixtures and the CLI against this checkout as shown in the [README](../README.md). Set `NETBA_BIN` to the absolute path of the new full kit executable. Run `pnpm test`, then `node scripts/compare-tools.mjs /path/to/archived/netbastudio` with a matching archived Studio release. The comparison uses disposable projects, empty PATH, four templates, output hashes, diagnostics, JSON and exit codes. For an older integrated UI release use `node scripts/check-compat.mjs /path/to/archived/netba`.
+Build the host and install a compatible CLI as shown in the [README](../README.md). Set NETBA_BIN to the absolute CLI path if needed. Run `pnpm test`, then `node scripts/compare-tools.mjs /path/to/archived/netbastudio`. A copy of the previous netba executable named netbastudio beside its original ui/ directory also selects the legacy grammar. The comparison checks four templates, output digests, diagnostics, JSON and exit codes with an empty PATH. For a pre-split integrated UI release use `node scripts/check-compat.mjs /path/to/archived/netbaui-rs`.
 
-Upgrade the CLI pins after validating the SDK revision and `runtime.json`. To roll back, close the active session and restore the previous complete kit. Keep the original project, browser profile and journal. Changing executables does not undo file edits.
+Close sessions before switching versions. Keep original project files, browser storage, drafts, history and ownership ledgers. To revert to Studio 9bd9085 and CLI 9c7f876 use the previous complete kit with its matching runtime. Switching programs cannot undo application edits.
