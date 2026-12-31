@@ -100,20 +100,26 @@ test('page revisions follow transitive assets, skip unrelated edits and handle d
     const other=join(src,'pages/other.html');
     writeFileSync(other,'<link rel="stylesheet" href="../other.css"><p>Other</p>');
     await expect.poll(()=>existsSync(join(cwd,'dist/other.html'))).toBe(true);
-    let subscriptions=0, replies=0;
+    // Browsers can cancel the initial request while a new document becomes
+    // visible. Track the live long poll and its identity across unrelated edits.
+    const subscriptions=new Set();
+    let replies=0;
     const endpoint=base+'_netbaui/revision';
-    page.on('request',r=>{if(r.url()===endpoint) subscriptions++;});
-    page.on('response',r=>{if(r.url()===endpoint) replies++;});
+    page.on('request',r=>{if(r.url()===endpoint) subscriptions.add(r);});
+    page.on('requestfailed',r=>subscriptions.delete(r));
+    page.on('response',r=>{if(subscriptions.delete(r.request())) replies++;});
     await page.goto(base);
     await expect(page.locator('h1')).toHaveText('initial');
     await page.locator('input').fill('draft');
     let loads=0, sheets=0;
     page.on('load',()=>loads++);
     page.on('request',r=>{if(r.url().includes('__nb_css')) sheets++;});
-    await expect.poll(()=>subscriptions).toBe(1);
+    await expect.poll(()=>subscriptions.size).toBe(1);
+    const [subscription]=subscriptions;
     // Older clients and stale subscriptions still get an immediate response.
     const headers={'X-NetbaUI-Page':new URL(base).pathname};
     const revision=await (await page.request.get(endpoint,{headers})).text();
+    expect(subscription.headers()['x-netbaui-revision']).toBe(revision);
     const stale=await page.request.get(endpoint,{headers:{...headers,'X-NetbaUI-Revision':'stale'},timeout:3000});
     expect(await stale.text()).toBe(revision);
     writeFileSync(join(src,'other.css'),'p{color:blue}');
@@ -123,7 +129,8 @@ test('page revisions follow transitive assets, skip unrelated edits and handle d
     writeFileSync(other,'<p>Other updated</p>');
     await expect.poll(()=>readFileSync(join(cwd,'dist/other.html'),'utf8')).toContain('Other updated');
     await page.waitForTimeout(1600);
-    expect(subscriptions).toBe(1);
+    expect(subscriptions.size).toBe(1);
+    expect(subscriptions.has(subscription)).toBe(true);
     expect(replies).toBe(0);
     expect(loads).toBe(0);
     await expect(page.locator('input')).toHaveValue('draft');

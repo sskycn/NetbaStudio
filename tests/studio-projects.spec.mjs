@@ -1,11 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { binary, root } from './kit.mjs';
-import { studioHeaders } from './studio-workspace.mjs';
+import { stopHost, studioHeaders } from './studio-workspace.mjs';
 
 test.use({javaScriptEnabled:true});
 test('the local project manager isolates projects, live previews and unsaved drafts',async ({page,request,context})=>{
@@ -82,10 +81,7 @@ test('the local project manager isolates projects, live previews and unsaved dra
     expect(readFileSync(config,'utf8')).toBe(original);
     await first.close();
   } finally {
-    if(child && child.exitCode===null && child.signalCode===null){
-      child.kill('SIGTERM');
-      await once(child,'exit');
-    }
-    rmSync(cwd,{recursive:true,force:true});
+    await stopHost(child);
+    rmSync(cwd,{recursive:true,force:true,maxRetries:5});
   }
 });

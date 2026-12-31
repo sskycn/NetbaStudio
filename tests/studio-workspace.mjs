@@ -24,8 +24,17 @@ export async function workspace(run,template = 'shell',env = {},flags = []) {
     execFileSync(binary,['init','workspace','--template',template],{ cwd:dir });
     await development(cwd,run,{env,flags});
   } finally {
-    rmSync(dir,{recursive:true,force:true});
+    rmSync(dir,{recursive:true,force:true,maxRetries:5});
   }
+}
+
+// On Windows the launcher exits before the editor has drained its requests.
+// Wait for the inherited output pipes to close before removing the workspace.
+export async function stopHost(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const closed = once(child,'close');
+  child.kill('SIGTERM');
+  await closed;
 }
 
 export async function development(cwd,run,{env={},flags=[],base='/console/',kit}={}) {
@@ -44,9 +53,6 @@ export async function development(cwd,run,{env={},flags=[],base='/console/',kit}
     await expect.poll(() => address() || log).toMatch(/^http:\/\//);
     await run(address(),'http://127.0.0.1:' + port + base,cwd);
   } finally {
-    if (dev && dev.exitCode == null && dev.signalCode == null) {
-      dev.kill('SIGTERM');
-      await once(dev,'exit');
-    }
+    await stopHost(dev);
   }
 }
