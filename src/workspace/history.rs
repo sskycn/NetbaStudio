@@ -6,6 +6,7 @@ use crate::{
     workspace::store::{Plan, Workspace, hash, target},
 };
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "studio")]
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -65,6 +66,7 @@ fn read(ws: &Workspace, id: &str) -> Result<Record> {
     }
     serde_json::from_slice(&fs::read(file).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
+#[cfg(feature = "studio")]
 pub(crate) fn inspect(ws: &Workspace, body: &[u8]) -> Result<Value> {
     let req: Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     let mut list = vec![];

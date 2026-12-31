@@ -6,6 +6,18 @@ publish = false
 description = "Netba Studio, the local IDE for the Netba ecosystem"
 repository = "https://github.com/sskycn/NetbaStudio"
 
+[lib]
+name = "netba_tools"
+
+[[bin]]
+name = "netbastudio"
+path = "src/main.rs"
+required-features = ["studio"]
+
+[features]
+default = ["studio"]
+studio = ["dep:tiny_http", "dep:ctrlc"]
+
 [profile.release]
 # Keep dependency code compact without repeating LLVM work at every CLI link.
 lto = "off"
@@ -54,8 +66,8 @@ swc_ecma_ast = { version = "31.0.0" }
 swc_ecma_parser = { version = "48.0.0", default-features = false, features = ["typescript"] }
 swc_ecma_transforms_base = { version = "52.0.0" }
 base64 = { version = "0.23" }
-ctrlc = { version = "3.5", features = ["termination"] }
-tiny_http = { version = "0.12" }
+ctrlc = { optional = true, version = "3.5", features = ["termination"] }
+tiny_http = { optional = true, version = "0.12" }
 saphyr-parser = { version = "0.5" }
 ureq = { version = "3.6", default-features = false, features = ["rustls", "socks-proxy"] }
 url = { version = "2" }

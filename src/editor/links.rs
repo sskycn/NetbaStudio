@@ -2,7 +2,6 @@
 //! with the parser. Computed specifiers and encoded syntax stay in source.
 use crate::{
     StudioResult as Result,
-    editor::source,
     workspace::files,
     workspace::store::{Plan, Workspace},
 };
@@ -30,7 +29,7 @@ fn scan(name: &str, text: &str) -> Result<Links> {
         return Ok(links);
     }
     let template = name.ends_with(".nbhtml");
-    let (doc, offset) = source::parse(text, template)?;
+    let (doc, offset) = files::parse(text, template)?;
     if template && text.trim_start_matches('\u{feff}').lines().next() == Some("---") {
         let mut at = 0;
         for (i, line) in text.split_inclusive('\n').enumerate() {
@@ -171,6 +170,7 @@ fn moved<'a>(name: &'a str, from: &str, to: &str) -> std::borrow::Cow<'a, str> {
 #[derive(Default)]
 pub(crate) struct Index(HashMap<String, (String, Links)>);
 impl Index {
+    #[cfg(feature = "studio")]
     pub fn analyze(&mut self, ws: &Workspace) -> Result<HashMap<String, Vec<String>>> {
         self.graph(ws, None, &HashMap::new(), false)
     }
@@ -306,6 +306,7 @@ impl Index {
 }
 // Rebase only parsed static paths when an element crosses a page directory.
 // Preserve fragment-only links for the ID remapper on the destination page.
+#[cfg(feature = "studio")]
 pub(crate) fn rebase(body: &[u8]) -> Result<serde_json::Value> {
     #[derive(serde::Deserialize)]
     struct Paste {
@@ -341,6 +342,7 @@ pub(crate) fn rebase(body: &[u8]) -> Result<serde_json::Value> {
     Ok(serde_json::Value::String(text))
 }
 
+#[cfg(feature = "studio")]
 #[test]
 fn paste_preserves_relative_assets_and_local_anchors() {
     let doc = serde_json::json!({"from":"pages/a.html","to":"pages/about/b.html",
@@ -353,6 +355,7 @@ fn paste_preserves_relative_assets_and_local_anchors() {
 
 // Fork an imported fragment next to its original, retargeting only statically
 // resolved references in selected consumers. Review still verifies all digests.
+#[cfg(feature = "studio")]
 pub(crate) fn retarget(ws: &Workspace, body: &[u8]) -> Result<serde_json::Value> {
     #[derive(serde::Deserialize)]
     struct Fork {

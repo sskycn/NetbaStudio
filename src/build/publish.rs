@@ -1,5 +1,6 @@
 //! Offline publication uses the same renderer, source guards and staged
 //! compiler checks as Studio. This command never executes project scripts.
+use crate::ToolReport;
 use crate::{
     StudioResult as Result,
     designer::{
@@ -10,18 +11,13 @@ use crate::{
     editor::work,
     workspace::files,
     workspace::recovery,
-    workspace::store::{Workspace, hash, target},
+    workspace::store::{Workspace, hash},
 };
 use netbaui_compiler::{BuildRequest, Project, ProjectOptions};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, fs, process::ExitCode};
+use std::collections::BTreeSet;
 
-pub(crate) fn run(
-    options: ProjectOptions,
-    write: bool,
-    structured: bool,
-    deep: bool,
-) -> Result<ExitCode> {
+pub(crate) fn run(options: ProjectOptions, write: bool, deep: bool) -> Result<ToolReport> {
     let write = write || deep;
     let ws = Workspace::open(&options)?;
     if deep && files::source(&ws, "application.json")?.is_none() {
@@ -34,18 +30,14 @@ pub(crate) fn run(
         Project::production(options)
             .and_then(Project::verify)
             .map_err(|e| e.to_string())?;
-        if structured {
-            println!(
-                "{}",
-                json!({"changes":[],"write":true,"rebuilt":report.rebuilt,"verified":true})
-            );
-        } else {
-            println!(
+        return Ok(ToolReport {
+            data: json!({"changes":[],"write":true,"rebuilt":report.rebuilt,"verified":true}),
+            output: vec![format!(
                 "Deep check passed, {} page(s) rebuilt",
                 report.rebuilt.len()
-            );
-        }
-        return Ok(ExitCode::SUCCESS);
+            )],
+            ..Default::default()
+        });
     }
     let config = read(&ws, "application.json")?;
     let mut app: Value = serde_json::from_str(&config).map_err(|e| e.to_string())?;
@@ -176,15 +168,7 @@ pub(crate) fn run(
     let changes = plan.files();
     let mut rebuilt = Vec::new();
     if write {
-        let lock_path = target(&ws.root, ".netbaui/drafts/write.lock")?;
-        fs::create_dir_all(lock_path.parent().unwrap()).map_err(|e| e.to_string())?;
-        let lock = fs::File::options()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(lock_path)
-            .map_err(|e| e.to_string())?;
-        lock.lock().map_err(|e| e.to_string())?;
+        let _lock = ws.lock_writes()?;
         let _guard = recovery::verify(&ws, &stamp)?;
         let mut publish = || {
             rebuilt = Project::production(options.clone())
@@ -204,23 +188,22 @@ pub(crate) fn run(
             plan.apply(&Workspace::open(&options)?, publish)?;
         }
     }
-    if structured {
-        println!(
-            "{}",
-            json!({"changes":changes,"write":write,"rebuilt":rebuilt,"verified":deep})
-        );
-    } else {
-        if deep {
-            println!("Deep check passed");
-        }
-        for item in &changes {
-            println!("{} {}", item["kind"], item["file"]);
-        }
-        println!(
-            "{} change(s), {} page(s) rebuilt",
-            changes.len(),
-            rebuilt.len()
-        );
+    let mut output = ToolReport {
+        data: json!({"changes":changes,"write":write,"rebuilt":rebuilt,"verified":deep}),
+        ..Default::default()
+    };
+    if deep {
+        output.output.push("Deep check passed".into());
     }
-    Ok(ExitCode::SUCCESS)
+    for item in &changes {
+        output
+            .output
+            .push(format!("{} {}", item["kind"], item["file"]));
+    }
+    output.output.push(format!(
+        "{} change(s), {} page(s) rebuilt",
+        changes.len(),
+        rebuilt.len()
+    ));
+    Ok(output)
 }

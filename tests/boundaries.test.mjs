@@ -9,13 +9,13 @@ test('Studio modules use the public SDK and keep native dependencies one-way',()
   const manifest=readFileSync(join(root,'Cargo.toml'),'utf8');
   assert.match(manifest,/netbaui-compiler = \{ git = "https:\/\/github.com\/sskycn\/netbaui.git", rev = "[a-f0-9]{40}"/);
   assert.doesNotMatch(manifest,/netbaui-compiler[^\n]*\bpath\s*=/);
-  const layers=['workspace','designer','editor','build','core'];
+  const layers=['workspace','designer','editor','build','tools','core'];
   const src=join(root,'src');
   for(const path of readdirSync(src,{recursive:true}).filter(p=>p.endsWith('.rs'))) {
     const code=readFileSync(join(src,path),'utf8');
     assert.doesNotMatch(code,/__bridge|run_bridge|compiler\/rust\/src|\.\.\/netbaui\//,path);
     const owner=path.split(/[\\/]/)[0];
-    if(owner==='main.rs') continue;
+    if(owner==='main.rs' || owner==='lib.rs') continue;
     for(const dependency of layers.slice(layers.indexOf(owner)+1)) {
       assert.doesNotMatch(code,new RegExp('\\b'+dependency+'::'),path+' depends on '+dependency);
     }

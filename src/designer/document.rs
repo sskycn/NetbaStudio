@@ -126,6 +126,7 @@ pub fn import(bytes: Vec<u8>, remote: bool) -> Result<Value> {
     Ok(json!({"document":document,"format":format,"digest":crate::workspace::store::hash(text)}))
 }
 
+#[cfg(feature = "studio")]
 pub(crate) fn editor(bytes: Vec<u8>, remote: bool, nested: bool) -> Result<Value> {
     let result = import(bytes, remote)?;
     let parsed =

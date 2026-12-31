@@ -1,4 +1,5 @@
 //! Site ownership, routing and content freshness for editing and publication.
+#[cfg(feature = "studio")]
 use super::content;
 use crate::{
     StudioResult as Result,
@@ -22,6 +23,7 @@ pub(crate) fn read(ws: &Workspace, entry: &str) -> Result<String> {
 
 // A Studio delivery must not silently bypass a changed Markdown collection.
 // The UI owns review. The CLI can apply the same refresh non-interactively.
+#[cfg(feature = "studio")]
 pub(crate) fn ensure_current(ws: &Workspace) -> Result<()> {
     let Some(text) = files::source(ws, "application.json")? else {
         return Ok(());

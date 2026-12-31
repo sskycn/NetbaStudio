@@ -1,6 +1,8 @@
 //! Standalone batch generation. Only the final, reviewed plan may write files.
+#[cfg(feature = "studio")]
 pub(crate) mod editor;
 
+use crate::{Status, ToolReport};
 use crate::{
     StudioResult as Result,
     designer::contract,
@@ -17,7 +19,6 @@ use std::{
     fs,
     io::Read,
     path::{Path, PathBuf},
-    process::ExitCode,
 };
 
 pub(crate) const HELP: &str =
@@ -310,21 +311,21 @@ impl Report {
             issue: crate::diagnostic::Issue::new(message, "warning", "NB8002"),
         });
     }
-    fn describe(&self) {
+    fn describe(&self, out: &mut ToolReport) {
         for page in &self.pages {
-            println!(
+            out.output.push(format!(
                 "{}  {}  ({})",
                 display(page["slug"].as_str().unwrap()),
                 display(page["title"].as_str().unwrap()),
                 display(page["source"].as_str().unwrap())
-            );
+            ));
             for op in page["operations"].as_array().unwrap() {
                 let route = format!(
                     "{} {}",
                     op["method"].as_str().unwrap(),
                     op["path"].as_str().unwrap()
                 );
-                println!(
+                out.output.push(format!(
                     "  {} {}  {}   {}",
                     if op["selected"] == true { "+" } else { "-" },
                     display(op["id"].as_str().unwrap()),
@@ -334,15 +335,15 @@ impl Report {
                         display(&route)
                     },
                     display(op["kind"].as_str().unwrap())
-                );
+                ));
                 let fields = op["fields"].as_array().unwrap();
                 if !fields.is_empty() {
-                    println!("    {}", field_names(fields));
+                    out.output.push(format!("    {}", field_names(fields)));
                 }
             }
             let columns = page["columns"].as_array().unwrap();
             if !columns.is_empty() {
-                println!(
+                out.output.push(format!(
                     "  columns {}   rowKey={} rows={} total={} paging={},{}",
                     field_names(columns),
                     page["rowKey"],
@@ -350,39 +351,42 @@ impl Report {
                     page["total"],
                     page["pageKey"],
                     page["sizeKey"]
-                );
+                ));
                 if page["paging"] != "" {
-                    println!(
+                    out.output.push(format!(
                         "  mode={} nextCursor={} previousCursor={}",
                         page["paging"], page["nextCursor"], page["previousCursor"]
-                    );
+                    ));
                 }
             }
             for note in page["changes"].as_array().unwrap() {
-                println!("  {}", display(note.as_str().unwrap()));
+                out.output
+                    .push(format!("  {}", display(note.as_str().unwrap())));
             }
         }
         for file in &self.files {
-            println!(
+            out.output.push(format!(
                 "{}  {}",
                 file["kind"].as_str().unwrap(),
                 display(file["file"].as_str().unwrap())
-            );
+            ));
         }
         for d in &self.diagnostics {
-            eprintln!("{}  {}", d.level, display(&d.issue.message));
+            out.diagnostics
+                .push(format!("{}  {}", d.level, display(&d.issue.message)));
         }
-        println!(
+        out.output.push(format!(
             "{} · {} pages · {} files",
             self.status,
             self.pages.iter().filter(|p| p["selected"] == true).count(),
             self.files.len()
-        );
+        ));
         if let Some(digest) = &self.plan_hash {
-            println!("planHash {digest}");
+            out.output.push(format!("planHash {digest}"));
         }
         if self.requires_confirmation {
-            println!("Review behavior changes before using --write --expect HASH");
+            out.output
+                .push("Review behavior changes before using --write --expect HASH".into());
         }
     }
 }
@@ -857,19 +861,22 @@ fn execute(args: Args, report: &mut Report) -> Result<()> {
             "Operation behavior changed. Review the plan and use --write --expect HASH".into(),
         );
     }
+    let _lock = Workspace::open(&args.options)?.lock_writes()?;
     let current = Workspace::open(&args.options)?;
     plan.apply(&current, || crate::workspace::store::check(args.options))?;
     report.status = "written";
     Ok(())
 }
 
-pub(crate) fn run(args: Vec<String>, options: ProjectOptions) -> ExitCode {
+pub(crate) fn run(args: Vec<String>, options: ProjectOptions) -> Result<ToolReport> {
     let flags = || args.iter().take_while(|s| *s != "--");
     if flags().any(|v| matches!(v.as_str(), "-h" | "--help")) {
-        println!("{HELP}");
-        return ExitCode::SUCCESS;
+        return Ok(ToolReport {
+            output: vec![HELP.into()],
+            ..Default::default()
+        });
     }
-    let json = flags().any(|v| v == "--json");
+
     let mut report = Report {
         version: 1,
         status: "blocked",
@@ -889,15 +896,16 @@ pub(crate) fn run(args: Vec<String>, options: ProjectOptions) -> ExitCode {
                 level: "error",
                 issue: crate::diagnostic::Issue::new(message, "error", "NB8002"),
             });
-            ExitCode::FAILURE
+            Status::Failure
         }
-        Ok(Mode::Check) if report.status == "pending" => ExitCode::from(2),
-        _ => ExitCode::SUCCESS,
+        Ok(Mode::Check) if report.status == "pending" => Status::Pending,
+        _ => Status::Success,
     };
-    if json {
-        println!("{}", serde_json::to_string(&report).unwrap());
-    } else {
-        report.describe();
-    }
-    code
+    let mut output = ToolReport {
+        status: code,
+        ..Default::default()
+    };
+    report.describe(&mut output);
+    output.data = serde_json::to_value(report).map_err(|e| e.to_string())?;
+    Ok(output)
 }

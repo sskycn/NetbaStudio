@@ -1,17 +1,21 @@
 //! Build editable, project-relative sources from a constrained Studio model.
 // Never accept source text, expressions or output paths from the browser.
-use crate::workspace::model::{Document, Interactions, PALETTE, Theme};
+#[cfg(feature = "studio")]
+use crate::workspace::model::PALETTE;
+use crate::workspace::model::{Document, Interactions, Theme};
 pub(crate) use crate::workspace::model::{Field, Operation, Page};
 use crate::{
     StudioResult as Result,
     workspace::store::{Plan, Workspace},
 };
+#[cfg(feature = "studio")]
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg(feature = "studio")]
 pub struct Draft {
     pub revision: String,
     pub theme: Option<Theme>,
@@ -423,6 +427,7 @@ fn check_slug(slug: &str) -> Result<()> {
 }
 
 impl Document {
+    #[cfg(feature = "studio")]
     pub fn html(&self) -> Result<String> {
         use std::fmt::Write;
         check_slug(&self.slug)?;
@@ -1050,6 +1055,7 @@ fn entry_script(slug: &str) -> String {
 
 // Offer the original, project-owned wrappers for a strict source comparison.
 // A customized wrapper is never rewritten by the application template.
+#[cfg(feature = "studio")]
 pub(crate) fn wrappers(ws: &Workspace) -> Value {
     let mut result = json!({});
     if ws.layout.is_none() {

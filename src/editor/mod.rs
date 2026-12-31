@@ -1,6 +1,10 @@
+#[cfg(feature = "studio")]
 pub(crate) mod canvas;
+#[cfg(feature = "studio")]
 pub(crate) mod impact;
 pub(crate) mod links;
+#[cfg(feature = "studio")]
 pub(crate) mod sheet;
+#[cfg(feature = "studio")]
 pub(crate) mod source;
 pub(crate) mod work;

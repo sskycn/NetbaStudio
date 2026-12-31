@@ -601,7 +601,7 @@ impl Studio {
                 let report = project.build(request).map_err(|e| e.to_string())?;
                 preview.published(&project.config(), &report.manifest);
                 self.published(&report.manifest);
-                crate::report(&report);
+                super::report(&report);
                 Ok(json!({
                     "ok":true, "ms":start.elapsed().as_millis(),
                     "totals":report.manifest.totals, "rebuilt":report.rebuilt,
@@ -620,20 +620,7 @@ impl Studio {
                 return Ok(state);
             };
             // Serialize the final digest checks and publication across dev processes.
-            let lock_path = store::target(&workspace.root, ".netbaui/drafts/write.lock")?;
-            std::fs::create_dir_all(lock_path.parent().unwrap()).map_err(|e| e.to_string())?;
-            let _ = std::fs::File::create_new(store::target(
-                &workspace.root,
-                ".netbaui/drafts/.gitignore",
-            )?)
-            .and_then(|mut f| std::io::Write::write_all(&mut f, b"*\n"));
-            let lock = std::fs::File::options()
-                .create(true)
-                .truncate(false)
-                .write(true)
-                .open(lock_path)
-                .map_err(|e| e.to_string())?;
-            lock.lock().map_err(|e| e.to_string())?;
+            let _lock = workspace.lock_writes()?;
             // Another process may have published a new configuration or
             // ownership map while this request was waiting for the lock.
             let workspace = store::Workspace::open(&options)?;

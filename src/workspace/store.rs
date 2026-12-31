@@ -1,9 +1,11 @@
 //! Review a bounded set of generated files before publishing on the dev thread.
 pub(crate) mod upgrade;
 
+#[cfg(feature = "studio")]
+use crate::workspace::model::PALETTE;
 use crate::{
     StudioResult as Result, nonce,
-    workspace::model::{Document, PALETTE, Page, Theme},
+    workspace::model::{Document, Page, Theme},
 };
 use netbaui_compiler::{BuildRequest, Project, ProjectOptions};
 use serde::{Deserialize, Serialize};
@@ -50,6 +52,7 @@ pub struct Workspace {
     pub layout: Option<String>,
     pub(crate) state: State,
     pub(crate) revision: String,
+    #[cfg(feature = "studio")]
     url: String,
 }
 
@@ -94,6 +97,23 @@ pub(crate) fn read(root: &Path, file: &str) -> Result<Option<String>> {
     }
 }
 impl Workspace {
+    /// All writers acquire this lock before checking the draft index and
+    /// opening the final configuration snapshot, including headless tools.
+    pub(crate) fn lock_writes(&self) -> Result<fs::File> {
+        let path = target(&self.root, ".netbaui/drafts/write.lock")?;
+        fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        let _ = fs::File::create_new(target(&self.root, ".netbaui/drafts/.gitignore")?)
+            .and_then(|mut f| f.write_all(b"*\n"));
+        let lock = fs::File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path)
+            .map_err(|e| e.to_string())?;
+        lock.lock().map_err(|e| e.to_string())?;
+        Ok(lock)
+    }
+
     pub(crate) fn managed(&self, entry: &str) -> bool {
         self.state
             .hashes
@@ -216,15 +236,18 @@ impl Workspace {
             return Err("不支持的 Studio 配置版本".into());
         }
         let revision = hash(&format!("{raw}\0{src}\0{meta:?}"));
+        #[cfg(feature = "studio")]
         let host = match config.host {
             "0.0.0.0" | "::" => "127.0.0.1",
             other => other,
         };
+        #[cfg(feature = "studio")]
         let host = if host.contains(':') {
             format!("[{host}]")
         } else {
             host.to_owned()
         };
+        #[cfg(feature = "studio")]
         let url = format!(
             "http://{host}:{}{}/",
             config.port,
@@ -239,9 +262,11 @@ impl Workspace {
             layout,
             state,
             revision,
+            #[cfg(feature = "studio")]
             url,
         })
     }
+    #[cfg(feature = "studio")]
     pub fn describe(&self, diagnostic: Option<&str>) -> Value {
         json!({"name":self.root.file_name().unwrap_or_default().to_string_lossy(),"url":self.url,
             "layout":self.layout,"theme":self.state.theme,"pages":self.state.pages,
@@ -478,6 +503,7 @@ impl Plan {
     pub(crate) fn conflicts(&self) -> bool {
         self.changes.iter().any(|c| c.kind == "conflict")
     }
+    #[cfg(feature = "studio")]
     pub fn describe(&self) -> Value {
         json!(self)
     }
@@ -497,6 +523,24 @@ impl Plan {
         {
             return Err(STALE.into());
         }
+        // Commands and single-page reviews do not represent an editor's
+        // submitted draft. Hold the draft lock through the build just as a
+        // stamped workbench submission does in its caller.
+        let _clean = if self.draft_stamp.is_none() {
+            let prefix = format!("{}/", ws.src);
+            let entries = self
+                .changes
+                .iter()
+                .filter_map(|c| c.file.strip_prefix(&prefix).map(str::to_owned))
+                .collect::<Vec<_>>();
+            if entries.is_empty() {
+                None
+            } else {
+                Some(crate::workspace::recovery::lock_clean(ws, &entries)?)
+            }
+        } else {
+            None
+        };
         for change in &self.changes {
             if read(&ws.root, &change.file)? != change.before {
                 return Err(STALE.into());
@@ -603,6 +647,7 @@ fn replace(root: &Path, file: &str, before: Option<&str>, after: Option<&str>) -
     stage
         .write_all(&crate::workspace::media::bytes(file, after)?)
         .map_err(|e| e.to_string())?;
+    stage.as_file().sync_all().map_err(|e| e.to_string())?;
     if read(root, file)?.as_deref() != before {
         return Err(STALE.into());
     }
@@ -648,6 +693,7 @@ mod tests {
                 documents: BTreeMap::new(),
                 hashes: BTreeMap::new(),
             },
+            #[cfg(feature = "studio")]
             url: String::new(),
         };
         let mut plan = Plan {

@@ -73,7 +73,11 @@ fn launch(
     let project = Project::open(options.clone()).map_err(|e| e.to_string())?;
     store::Workspace::from_project(&project)?;
     let editor = Studio::start(options, &project, tx.clone(), Some(manager))?;
-    worker(project, Some(preview), Some(editor), tx, rx, Some(ready))
+    worker(
+        crate::Development::from_parts(project, Some(preview), tx, rx),
+        Some(editor),
+        Some(ready),
+    )
 }
 
 impl Session {

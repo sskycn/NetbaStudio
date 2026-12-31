@@ -1,21 +1,26 @@
 //! Source tree and transactions for the workbench. No arbitrary filesystem API.
+#[cfg(feature = "studio")]
+use crate::editor::canvas;
 use crate::{
-    Preview, StudioResult as Result,
-    editor::canvas,
+    StudioResult as Result,
     workspace::store::{Plan, Workspace, hash},
     workspace::{
         files::{path, source, source_file, walk},
         media,
     },
 };
-use netbaui_compiler::{BuildRequest, Project, ProjectOptions};
+use netbaui_compiler::ProjectOptions;
+#[cfg(feature = "studio")]
+use netbaui_compiler::{BuildRequest, Project, dev_support::Preview};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+#[cfg(feature = "studio")]
 const LIMIT: usize = 4 * 1024 * 1024;
 const CONFLICT: &str = "文件已在外部修改，请先比较并合并草稿";
 
 // Draft parsing does not need to reopen the project or read its metadata.
+#[cfg(feature = "studio")]
 pub(crate) fn scan(endpoint: &str, body: &[u8]) -> Result<Value> {
     let req: Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     if endpoint == "/work/css" {
@@ -32,6 +37,7 @@ pub(crate) fn scan(endpoint: &str, body: &[u8]) -> Result<Value> {
     canvas::scan(text, entry.to_ascii_lowercase().ends_with(".nbhtml"))
 }
 
+#[cfg(feature = "studio")]
 pub(crate) fn inspect(ws: &Workspace, endpoint: &str, body: &[u8]) -> Result<Value> {
     let req: Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     if endpoint == "/work/search" {
@@ -517,6 +523,7 @@ fn candidate(
     }
     Ok(plan)
 }
+#[cfg(feature = "studio")]
 pub(crate) fn preview(
     ws: &Workspace,
     options: &ProjectOptions,
@@ -543,6 +550,7 @@ pub(crate) fn preview(
     Ok(json!({"url":url,"pages":report.manifest.pages,"warnings":report.warnings}))
 }
 
+#[cfg(feature = "studio")]
 pub(crate) fn gallery(ws: &Workspace, index: &mut crate::editor::links::Index) -> Result<Value> {
     let uses = index.analyze(ws)?;
     let mut hashes = std::collections::HashMap::new();
@@ -564,6 +572,7 @@ pub(crate) fn gallery(ws: &Workspace, index: &mut crate::editor::links::Index) -
 
 // Both passes operate on the exact same snapshot, including unsaved tabs.
 // Nothing here may update the dev graph, served preview or last review.
+#[cfg(feature = "studio")]
 pub(crate) fn diagnose(ws: &Workspace, options: &ProjectOptions, body: &[u8]) -> Result<Value> {
     let plan = candidate(ws, body, None)?;
     let (_stage, options) = ws.staged(&plan, options)?;
@@ -582,6 +591,7 @@ pub(crate) fn diagnose(ws: &Workspace, options: &ProjectOptions, body: &[u8]) ->
 
 /// Use the publisher's ownership checks and verify against a fresh full build.
 /// Never use the live preview's output directory or its temporary base URL.
+#[cfg(feature = "studio")]
 pub(crate) fn deliver(ws: &Workspace, options: &ProjectOptions, body: &[u8]) -> Result<Value> {
     let req: Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     if req["revision"] != ws.revision {

@@ -2,6 +2,7 @@
 //! Only the documented Markdown subset can create markup. HTML stays text.
 use crate::{StudioResult as Result, designer::generate::escape};
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "studio")]
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
@@ -371,6 +372,7 @@ pub(crate) fn render(c: &Site, docs: &[String]) -> Result<Files> {
     Ok(files)
 }
 
+#[cfg(feature = "studio")]
 pub(crate) fn handle(body: &[u8]) -> Result<Value> {
     let v: Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     if let Some(src) = v["source"].as_str() {
@@ -384,7 +386,7 @@ pub(crate) fn handle(body: &[u8]) -> Result<Value> {
 
 #[test]
 fn collection_rejects_conflicts_and_escapes_untrusted_data() {
-    let site:Site=serde_json::from_value(json!({"template":"journal","title":"A","description":"B","origin":"https://example.com","pageSize":2})).unwrap();
+    let site:Site=serde_json::from_value(serde_json::json!({"template":"journal","title":"A","description":"B","origin":"https://example.com","pageSize":2})).unwrap();
     let doc =
         "---\ntitle: <img src=x>\nslug: news-one\ndate: 2026-01-02\n---\n<script>unsafe</script>"
             .to_owned();

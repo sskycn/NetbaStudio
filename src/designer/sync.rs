@@ -4,7 +4,10 @@ use crate::{
     designer::dictionary,
     designer::generate::{Field, Operation, Page},
 };
-use serde::{Deserialize, Serialize};
+#[cfg(feature = "studio")]
+use serde::Deserialize;
+use serde::Serialize;
+#[cfg(feature = "studio")]
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -472,11 +475,13 @@ pub(crate) fn reconcile(page: &mut Page, old: &Page) -> Result<Review> {
 // No server-side draft cache. Only prior selections that need merging are sent.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg(feature = "studio")]
 struct Comparison {
     groups: Vec<Page>,
     previous: Vec<Page>,
 }
 
+#[cfg(feature = "studio")]
 pub(crate) fn compare(body: &[u8]) -> Result<Value> {
     let Comparison { groups, previous } =
         serde_json::from_slice(body).map_err(|_| "无效的页面映射")?;

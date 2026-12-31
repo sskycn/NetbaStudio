@@ -6,10 +6,13 @@ use crate::{
     workspace::store::{Workspace, hash, target},
 };
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "studio")]
 use serde_json::{Value, json};
 use std::{collections::HashSet, fs, io::Write, path::Path};
+#[cfg(feature = "studio")]
 use tempfile::NamedTempFile;
 
+#[cfg(feature = "studio")]
 const CAP: usize = 64 * 1024 * 1024;
 const BAD: &str = "草稿索引或文件已损坏，请保留原文件并检查浏览器草稿";
 #[derive(Serialize, Deserialize, Clone)]
@@ -29,6 +32,7 @@ struct Index {
     records: Vec<Version>,
 }
 #[derive(Deserialize)]
+#[cfg(feature = "studio")]
 struct Update {
     entry: String,
     parent: Option<u64>,
@@ -38,6 +42,7 @@ struct Update {
     time: u64,
 }
 #[derive(Deserialize)]
+#[cfg(feature = "studio")]
 struct Request {
     version: Option<u64>,
     key: Option<String>,
@@ -50,6 +55,7 @@ struct Request {
 fn failure(e: impl std::fmt::Display) -> String {
     format!("本地草稿不可用 · {e}")
 }
+#[cfg(feature = "studio")]
 fn publish(dir: &Path, file: &str, bytes: &[u8]) -> Result<()> {
     let path = target(dir, file)?;
     let mut tmp = NamedTempFile::new_in(dir).map_err(failure)?;
@@ -58,6 +64,7 @@ fn publish(dir: &Path, file: &str, bytes: &[u8]) -> Result<()> {
     tmp.persist(path).map_err(failure)?;
     Ok(())
 }
+#[cfg(feature = "studio")]
 fn blob(dir: &Path, v: &Version) -> Result<Value> {
     if v.key.len() != 64
         || !v.key.bytes().all(|b| b.is_ascii_hexdigit())
@@ -100,6 +107,7 @@ fn load(dir: &Path, name: &str) -> Result<Index> {
     }
     Ok(index)
 }
+#[cfg(feature = "studio")]
 fn trim(index: &mut Index) -> Result<()> {
     let mut bytes = 0;
     let mut counts = std::collections::HashMap::new();
@@ -128,6 +136,7 @@ fn trim(index: &mut Index) -> Result<()> {
 fn stamp(index: &Index) -> Result<String> {
     Ok(hash(&serde_json::to_string(index).map_err(failure)?))
 }
+#[cfg(feature = "studio")]
 fn summary(index: &Index, recovered: bool) -> Result<Value> {
     let used: usize = index.records.iter().map(|v| v.bytes).sum();
     Ok(
@@ -170,7 +179,10 @@ fn locked(ws: &Workspace) -> Result<(fs::File, std::path::PathBuf, Index, bool)>
     Ok((guard, dir, index, recovered))
 }
 pub(crate) fn ensure_clean(ws: &Workspace, entries: &[String]) -> Result<()> {
-    let (_guard, _, index, recovered) = locked(ws)?;
+    lock_clean(ws, entries).map(drop)
+}
+pub(crate) fn lock_clean(ws: &Workspace, entries: &[String]) -> Result<fs::File> {
+    let (guard, _, index, recovered) = locked(ws)?;
     if recovered
         || index
             .records
@@ -179,7 +191,7 @@ pub(crate) fn ensure_clean(ws: &Workspace, entries: &[String]) -> Result<()> {
     {
         return Err("存在活动草稿或恢复中的索引，已阻止清理".into());
     }
-    Ok(())
+    Ok(guard)
 }
 pub(crate) fn current_stamp(ws: &Workspace) -> Result<String> {
     let (_lock, _, index, _) = locked(ws)?;
@@ -194,6 +206,7 @@ pub(crate) fn verify(ws: &Workspace, expected: &str) -> Result<fs::File> {
     }
     Ok(guard)
 }
+#[cfg(feature = "studio")]
 pub(crate) fn handle(ws: &Workspace, body: &[u8]) -> Result<Value> {
     let req: Request = serde_json::from_slice(body).map_err(failure)?;
     if req.changes.is_empty()

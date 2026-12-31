@@ -1,10 +1,14 @@
 //! Stage designer changes through the workspace transaction and history APIs.
-use super::generate::{self, Draft, Page};
+#[cfg(feature = "studio")]
+use super::generate::Draft;
+use super::generate::{self, Page};
+#[cfg(feature = "studio")]
+use crate::workspace::store::STALE;
 use crate::{
     StudioResult as Result,
     workspace::{
         model::Theme,
-        store::{Plan, STALE, Workspace},
+        store::{Plan, Workspace},
     },
 };
 use netbaui_compiler::ProjectOptions;
@@ -28,6 +32,7 @@ pub(crate) fn migrate(ws: Workspace, options: &ProjectOptions) -> Result<Plan> {
 }
 
 impl Workspace {
+    #[cfg(feature = "studio")]
     pub fn plan(self, draft: Draft, options: &ProjectOptions) -> Result<Plan> {
         if draft.revision != self.revision {
             return Err(STALE.into());

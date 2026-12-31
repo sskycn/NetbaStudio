@@ -139,6 +139,7 @@ pub(crate) struct Interactions {
 
 // The editor renders and parses only these text blocks. Never take tag names,
 // attributes or arbitrary source from the browser.
+#[cfg(feature = "studio")]
 pub(crate) const PALETTE: &[(&str, &str, &str)] = &[
     ("heading", "h2", "nb-heading"),
     ("text", "p", ""),

@@ -1,13 +1,13 @@
 //! Offline upgrades replay saved mappings. No contract fetch or application edits.
 use super::{LIMIT, META, Plan, Workspace, check, hash, read};
 use crate::StudioResult as Result;
+use crate::{Status, ToolReport};
 use netbaui_compiler::ProjectOptions;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use std::process::ExitCode;
 
 #[derive(Default)]
-pub(crate) struct Options {
+pub struct Options {
     pub write: bool,
     pub expect: Option<String>,
     pub rollback: Option<String>,
@@ -130,9 +130,8 @@ pub(crate) fn run(
     options: ProjectOptions,
     args: Options,
     verify: bool,
-    json: bool,
     migrate: impl FnOnce(Workspace, &ProjectOptions) -> Result<Plan>,
-) -> Result<ExitCode> {
+) -> Result<ToolReport> {
     if (verify && args.write) || args.write != args.expect.is_some() {
         return Err("Use --check or --write --expect HASH after reviewing the upgrade".into());
     }
@@ -178,6 +177,7 @@ pub(crate) fn run(
     } else {
         let id = backup.as_deref().ok_or("Missing upgrade backup ID")?;
         let path = backup_path(id)?;
+        let _lock = Workspace::open(&options)?.lock_writes()?;
         let current = Workspace::open(&options)?;
         plan.apply(&current, || {
             check(options)?;
@@ -192,33 +192,33 @@ pub(crate) fn run(
             "written"
         }
     };
-    if json {
-        println!(
-            "{}",
-            json!({"version":1,"status":status,"planHash":digest,"backup":backup,"files":files})
-        );
-    } else {
-        for change in files {
-            println!(
-                "{} {}",
-                change["kind"].as_str().unwrap(),
-                change["file"]
-                    .as_str()
-                    .unwrap()
-                    .replace(char::is_control, "�")
-            );
-        }
-        println!("Upgrade {status}");
-        if let Some(id) = backup {
-            println!("Backup {id}")
-        }
-        if status == "pending" {
-            println!("Review, then repeat with --write --expect {digest} instead of --check")
-        }
+    let mut output = ToolReport {
+        data: json!({"version":1,"status":status,"planHash":digest,"backup":backup,"files":files}),
+        status: if verify && pending {
+            Status::Pending
+        } else {
+            Status::Success
+        },
+        ..Default::default()
+    };
+    for change in files {
+        output.output.push(format!(
+            "{} {}",
+            change["kind"].as_str().unwrap(),
+            change["file"]
+                .as_str()
+                .unwrap()
+                .replace(char::is_control, "�")
+        ));
     }
-    Ok(if verify && pending {
-        ExitCode::from(2)
-    } else {
-        ExitCode::SUCCESS
-    })
+    output.output.push(format!("Upgrade {status}"));
+    if let Some(id) = backup {
+        output.output.push(format!("Backup {id}"));
+    }
+    if status == "pending" {
+        output.output.push(format!(
+            "Review, then repeat with --write --expect {digest} instead of --check"
+        ));
+    }
+    Ok(output)
 }

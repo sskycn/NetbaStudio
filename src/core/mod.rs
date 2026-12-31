@@ -1,41 +1,47 @@
 pub(crate) mod projects;
 pub(crate) mod server;
+use crate::{Development, ProjectOptions};
 use netbaui_compiler::{
-    Project,
+    BuildReport,
     dev_support::{self, Event, Preview},
 };
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::Sender;
 pub(crate) type Message = dev_support::Message<server::Call>;
 
+fn report(result: &BuildReport) {
+    let (summary, warnings) = crate::tools::build_lines(result);
+    for warning in warnings {
+        eprintln!("{warning}");
+    }
+    println!("{summary}");
+}
+pub fn projects(root: &std::path::Path, mut options: ProjectOptions) -> Result<(), String> {
+    crate::runtime::check_ui(&mut options)?;
+    projects::run(root, options.ui_root)
+}
 pub fn run(
-    project: Project,
+    mut options: ProjectOptions,
     serve: bool,
     reload: bool,
-    editor: Option<netbaui_compiler::ProjectOptions>,
+    editor: bool,
 ) -> Result<(), String> {
-    let (tx, rx) = mpsc::channel();
-    let stop = tx.clone();
+    let development = Development::open(&mut options, serve, reload)?;
+    let stop = development.sender();
     ctrlc::set_handler(move || {
         let _ = stop.send(Message::Stop);
     })
     .map_err(|e| e.to_string())?;
-    let config = project.config();
-    let preview = serve.then(|| Preview::start(&config, reload)).transpose()?;
     let studio = editor
-        .map(|options| server::Studio::start(options, &project, tx.clone(), None))
+        .then(|| server::Studio::start(options, &development.project, development.sender(), None))
         .transpose()?;
-    worker(project, preview, studio, tx, rx, None)
+    worker(development, studio, None)
 }
-
 pub(crate) fn worker(
-    project: Project,
-    preview: Option<Preview>,
+    development: Development<server::Call>,
     mut studio: Option<server::Studio>,
-    tx: Sender<Message>,
-    rx: mpsc::Receiver<Message>,
     ready: Option<Sender<Result<String, String>>>,
 ) -> Result<(), String> {
-    dev_support::run(project, preview.as_ref(), tx, rx, |event, project| {
+    development.run(|event, project, preview| {
         match event {
             Event::Ready => {
                 if let (Some(ready), Some(editor)) = (&ready, &studio) {
@@ -46,7 +52,7 @@ pub(crate) fn worker(
             }
             Event::Built(result) => {
                 if let Ok(report) = result {
-                    crate::report(report);
+                    self::report(report);
                 }
                 if let Some(editor) = &mut studio {
                     match result {
@@ -56,7 +62,7 @@ pub(crate) fn worker(
                 }
             }
             Event::Request(call) => {
-                if let (Some(editor), Some(preview)) = (&mut studio, &preview) {
+                if let (Some(editor), Some(preview)) = (&mut studio, preview) {
                     editor.handle(call, project, preview);
                 }
             }

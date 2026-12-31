@@ -1,25 +1,7 @@
-//! Netba Studio native launcher.
-mod build;
-mod core;
-mod designer;
-mod editor;
-mod runtime;
-mod workspace;
-
-type StudioResult<T> = Result<T, String>;
-
-pub(crate) fn nonce() -> StudioResult<String> {
-    let mut bytes = [0u8; 24];
-    getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
-}
-
-use crate::{build::publish, core::projects, designer::openapi, workspace::store};
-use netbaui_compiler::{
-    BuildReport, BuildRequest, Project, ProjectOptions, dev_support::Preview, diagnostic, init,
-};
+//! Netba Studio command compatibility and process output.
+use netba_tools::{Command, ProjectOptions, ToolReport, Upgrade, core, diagnostic, execute};
 use serde_json::Value;
-use std::{collections::HashSet, env, path::Path, process::ExitCode};
+use std::{collections::HashSet, env, process::ExitCode};
 
 const HELP: &str = "Netba Studio · local development environment
   netbastudio dev [--config FILE] [--reload] [--no-studio] [--host HOST] [--port NUMBER] [--base /path/]
@@ -34,15 +16,18 @@ const HELP: &str = "Netba Studio · local development environment
   --ui-root DIR   Select matching NetbaUI runtime assets
   --help  --version";
 
-fn report(result: &BuildReport) {
-    for warning in &result.warnings {
-        eprintln!("{warning}");
+fn print_report(report: ToolReport, json: bool) -> ExitCode {
+    if json {
+        println!("{}", report.data);
+    } else {
+        for line in report.output {
+            println!("{line}");
+        }
+        for line in report.diagnostics {
+            eprintln!("{line}");
+        }
     }
-    println!(
-        "Verified {} pages, compiled {}",
-        result.manifest.pages.len(),
-        result.rebuilt.len()
-    );
+    ExitCode::from(report.status as u8)
 }
 
 fn run() -> Result<ExitCode, String> {
@@ -54,7 +39,7 @@ fn run() -> Result<ExitCode, String> {
     let mut reload = false;
     let mut check = false;
     let mut deep = false;
-    let mut upgrade = store::upgrade::Options::default();
+    let mut upgrade = Upgrade::default();
     let mut json = false;
     let mut seen = HashSet::new();
     let mut duplicate = None;
@@ -70,7 +55,14 @@ fn run() -> Result<ExitCode, String> {
             if json || reload || no_studio || template.is_some() || check {
                 return Err("NB5002 Invalid openapi options".into());
             }
-            return Ok(openapi::run(args.collect(), options));
+            let args: Vec<_> = args.collect();
+            let flags = || args.iter().take_while(|v| *v != "--");
+            let structured = flags().any(|v| v == "--json")
+                && !flags().any(|v| matches!(v.as_str(), "-h" | "--help"));
+            return Ok(print_report(
+                execute(options, Command::OpenApi(args))?,
+                structured,
+            ));
         }
         if !arg.starts_with('-') {
             positional.push(arg);
@@ -180,9 +172,6 @@ fn run() -> Result<ExitCode, String> {
     if reload && mode != Some("dev") {
         return Err("NB5002 --reload is only valid with dev".into());
     }
-    if mode.is_some() {
-        runtime::check_ui(&mut options)?;
-    }
     if matches!(mode, Some("content" | "publish")) {
         if duplicate.is_some()
             || positional.len() != 1
@@ -194,7 +183,14 @@ fn run() -> Result<ExitCode, String> {
         {
             return Err("NB5002 Invalid content options".into());
         }
-        return publish::run(options, upgrade.write, json, mode == Some("publish"));
+        let task = if mode == Some("publish") {
+            Command::Publish
+        } else {
+            Command::Content {
+                write: upgrade.write,
+            }
+        };
+        return Ok(print_report(execute(options, task)?, json));
     }
     if mode == Some("upgrade") {
         if duplicate.is_some()
@@ -205,7 +201,16 @@ fn run() -> Result<ExitCode, String> {
         {
             return Err("NB5002 Invalid upgrade options".into());
         }
-        return store::upgrade::run(options, upgrade, check, json, designer::review::migrate);
+        return Ok(print_report(
+            execute(
+                options,
+                Command::Upgrade {
+                    options: upgrade,
+                    check,
+                },
+            )?,
+            json,
+        ));
     }
     if check {
         return Err("NB5002 --check requires upgrade or openapi".into());
@@ -228,8 +233,10 @@ fn run() -> Result<ExitCode, String> {
                 && options.overrides.is_empty() =>
         {
             let dir = positional.get(1).map(String::as_str).unwrap_or(".");
-            return init::run(Path::new(dir), template.as_deref().unwrap_or("minimal"))
-                .map(|()| ExitCode::SUCCESS);
+            Command::Init {
+                directory: dir.into(),
+                template: template.unwrap_or_else(|| "minimal".into()),
+            }
         }
         "projects" | "studio"
             if positional.len() == 2
@@ -237,56 +244,24 @@ fn run() -> Result<ExitCode, String> {
                 && options.config.is_none()
                 && options.overrides.is_empty() =>
         {
-            return projects::run(Path::new(&positional[1]), options.ui_root)
+            return core::projects(std::path::Path::new(&positional[1]), options)
                 .map(|()| ExitCode::SUCCESS);
         }
         "watch" | "dev" if positional.len() == 1 && options.output.is_none() => {
-            let project = Project::open(options.clone()).map_err(|e| e.to_string())?;
             return core::run(
-                project,
+                options,
                 command == "dev",
                 reload,
-                (!no_studio && command == "dev").then_some(options),
+                !no_studio && command == "dev",
             )
             .map(|()| ExitCode::SUCCESS);
         }
-        "build" if positional.len() == 1 => BuildRequest::Full,
-        "check" | "test" if positional.len() == 1 => BuildRequest::Check,
+        "build" if positional.len() == 1 => Command::Build,
+        "check" if positional.len() == 1 => Command::Check { deep },
+        "test" if positional.len() == 1 => Command::Test,
         _ => return Err(format!("NB5002 Unsupported command or arguments\n{HELP}")),
     };
-    let result = Project::production(options).and_then(|project| {
-        if deep {
-            project.verify()
-        } else if command == "test" {
-            project.test()
-        } else {
-            project.build_once(request)
-        }
-    });
-    let status = if command == "test"
-        && result
-            .as_ref()
-            .is_ok_and(|report| report.warnings.iter().any(|w| w.code.starts_with("NB7")))
-    {
-        ExitCode::FAILURE
-    } else {
-        ExitCode::SUCCESS
-    };
-    if json {
-        match result {
-            Ok(report) => println!(
-                "{}",
-                serde_json::to_string(&report).map_err(|e| e.to_string())?
-            ),
-            Err(e) => {
-                println!("{}", serde_json::json!({"error":e}));
-                return Ok(ExitCode::FAILURE);
-            }
-        }
-    } else {
-        report(&result.map_err(|e| e.to_string())?);
-    }
-    Ok(status)
+    Ok(print_report(execute(options, request)?, json))
 }
 
 fn main() -> ExitCode {
