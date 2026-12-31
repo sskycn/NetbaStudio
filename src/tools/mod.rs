@@ -10,7 +10,6 @@ use netbaui_compiler::{BuildReport, BuildRequest, Project, init};
 use serde_json::json;
 use std::path::PathBuf;
 
-pub mod cli;
 mod development;
 pub use development::Development;
 
@@ -25,7 +24,7 @@ pub enum Command {
         deep: bool,
     },
     Test,
-    OpenApi(Vec<String>),
+    OpenApi(openapi::Args),
     Upgrade {
         options: Upgrade,
         check: bool,
@@ -52,7 +51,7 @@ pub(crate) fn build_lines(report: &BuildReport) -> (String, Vec<String>) {
 /// changes or diagnostics even when no files were written.
 pub fn execute(mut options: ProjectOptions, command: Command) -> Result<ToolReport, String> {
     if let Command::OpenApi(args) = command {
-        // Discovery and help do not require an installed runtime.
+        // Discovery does not require an installed runtime.
         return openapi::run(args, options);
     }
     runtime::check_ui(&mut options)?;

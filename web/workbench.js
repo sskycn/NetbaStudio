@@ -86,7 +86,7 @@ export async function activate(context){
     const url=document.querySelector('[name=manager]').content;
     const links=[external('/','主题、OpenAPI、CRUD 和静态页面 ↗')];
     if(url) links.unshift(external(url,'新建、打开或停止项目 ↗'));
-    else links.push(node('p','','当前为单项目 dev 会话。使用 netbastudio projects 目录 启动多项目管理器。'));
+    else links.push(node('p','','当前为单项目 dev 会话。使用 netba studio projects 目录 启动多项目管理器。'));
     ask('项目 · '+project.name,links,'完成');
   };
   $('help').onclick=()=>ask('工作台快捷键',[

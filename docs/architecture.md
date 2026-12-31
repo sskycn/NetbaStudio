@@ -117,7 +117,7 @@ link rewriting, review staging, history and rollback stay in one implementation.
 
 | API | Contract |
 | --- | --- |
-| `cli::parse(args)` | Returns an Invocation with options, action and output mode. Exclude the executable. Parsing leaves filesystem writes to dispatch. |
+| `OpenApi`, `OpenApiMode`, `Upgrade` | Typed inputs for `Command`. The host handles options before invoking the library. |
 | `ToolReport::write_to`, `Status::exit_code` | Use caller-owned streams for JSON or text. Convert to a process status only at the outer boundary. |
 | `Development::watch`, `Development::dev`, `preview_port()` | Run without the Studio host. Only dev has a preview port. |
 | `execute(ProjectOptions, Command)` | Performs init, build, check, test, OpenAPI, upgrade, content or publish. Pass an explicit working directory and SDK assets when embedding. |
@@ -125,19 +125,14 @@ link rewriting, review staging, history and rollback stay in one implementation.
 | `Development::<T>::open(&mut options, serve, reload)` | Uses the public SDK watcher. Disable serving for watch, enable for dev. The host chooses a request type and owns termination. |
 | `sender()`, `run(callback)` | Handle ready, built and request events. Send `Message::Stop` on shutdown. The host owns OS signal handling. |
 
-The launcher delegates to `cli::parse` and emits one JSON document for a
+Netba CLI owns `cli::parse` and emits one JSON document for a
 structured command. Configuration and argument failures use the SDK issue
 adapter with fallback NB5002. Compiler issues retain their codes. Editor
 responses keep NB8001 as their fallback. OpenAPI keeps its versioned report,
 diagnostics and NB8002 fallback. Consumers must check status as well as the
 payload. No credentials or draft contents belong in diagnostic logs.
 
-Next, build a NetbaCLI adapter against the headless target, compare every
-command's arguments, text, JSON, exit status, tree and output against the current
-binary, then move the library to a shared versioned package and pin both hosts.
-The existing Studio command aliases remain until consumers can upgrade. Keep
-interactive confirmation and editor sessions in Studio. A separate repository
-and a third-party plugin loader are outside this change.
+Netba CLI links this library directly and packages the full and headless kits. Studio ships no executable.
 
 The [migration checklist](netbacli.md) lists files, compatibility cases and rollback gates.
 
@@ -150,8 +145,7 @@ pnpm build
 pnpm test
 pnpm test:browser tests/concurrency.spec.mjs --project chromium
 pnpm benchmark
-pnpm pack:studio
-node scripts/check-compat.mjs /absolute/path/to/archived/netbaui-rs
+node scripts/check-compat.mjs /absolute/path/to/archived/netba
 ```
 
 The regular build and full browser commands are in the README. Linux runs

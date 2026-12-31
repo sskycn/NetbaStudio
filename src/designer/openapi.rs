@@ -21,20 +21,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub(crate) const HELP: &str =
-    "netbastudio openapi [SOURCE... | --batch FILE] [--list | --write | --check]
-  SOURCE         UTF-8 OpenAPI 3.0/3.1 or Swagger 2.0 JSON/YAML file or HTTP(S) URL
-  --batch FILE   Page and operation selections (default netbaui.openapi.json beside config)
-  --menu         Add missing navigation links for direct inputs
-  --list         Discover resources without a project
-  --write        Validate and apply all source changes together (default preview)
-  --expect HASH  Require the reviewed plan hash with --write
-  --check        Exit 2 for pending changes, 1 for errors, 0 when clean
-  --json         Print one machine-readable report
-  --config FILE  Project configuration       --ui-root DIR  UI distribution root";
-
 #[derive(Default, PartialEq, Clone, Copy)]
-enum Mode {
+pub enum Mode {
     #[default]
     Preview,
     List,
@@ -43,85 +31,29 @@ enum Mode {
 }
 
 #[derive(Default)]
-struct Args {
-    mode: Mode,
-    menu: bool,
-    batch: Option<PathBuf>,
-    expect: Option<String>,
-    inputs: Vec<String>,
-    options: ProjectOptions,
+pub struct Args {
+    pub mode: Mode,
+    pub menu: bool,
+    pub batch: Option<PathBuf>,
+    pub expect: Option<String>,
+    pub inputs: Vec<String>,
 }
 
 impl Args {
-    fn parse(args: Vec<String>, options: ProjectOptions) -> Result<Self> {
+    fn validate(&self, options: &ProjectOptions) -> Result<()> {
         if options.output.is_some() || !options.overrides.is_empty() {
             return Err("Unsupported project flags for openapi".into());
         }
-        let mut parsed = Self {
-            options,
-            ..Default::default()
-        };
-        let mut args = args.into_iter().peekable();
-        let mut seen = HashSet::new();
-        if parsed.options.config.is_some() {
-            seen.insert("--config".to_owned());
-        }
-        if parsed.options.ui_root.is_some() {
-            seen.insert("--ui-root".to_owned());
-        }
-        while let Some(arg) = args.next() {
-            if arg == "--" {
-                parsed.inputs.extend(args);
-                break;
-            }
-            if !arg.starts_with('-') {
-                parsed.inputs.push(arg);
-                continue;
-            }
-            let (flag, inline) = arg
-                .split_once('=')
-                .map_or((arg.as_str(), None), |(key, v)| (key, Some(v)));
-            if !seen.insert(flag.to_string()) {
-                return Err(format!("Duplicate {flag}"));
-            }
-            let mut value = || {
-                inline
-                    .map(str::to_owned)
-                    .or_else(|| args.next_if(|v| !v.starts_with('-')))
-                    .filter(|v| !v.is_empty())
-                    .ok_or_else(|| format!("Missing value for {flag}"))
-            };
-            match flag {
-                "--batch" => parsed.batch = Some(value()?.into()),
-                "--config" => parsed.options.config = Some(value()?.into()),
-                "--ui-root" => parsed.options.ui_root = Some(value()?.into()),
-                "--expect" => parsed.expect = Some(value()?),
-                _ if inline.is_some() => return Err(format!("Invalid option {flag}")),
-                "--json" => (),
-                "--menu" => parsed.menu = true,
-                "--list" | "--check" | "--write" => {
-                    if parsed.mode != Mode::Preview {
-                        return Err("Choose only one of --list, --write and --check".into());
-                    }
-                    parsed.mode = match flag {
-                        "--list" => Mode::List,
-                        "--write" => Mode::Write,
-                        _ => Mode::Check,
-                    };
-                }
-                _ => return Err(format!("Unknown openapi option {flag}")),
-            }
-        }
-        if parsed.expect.is_some() && parsed.mode != Mode::Write {
+        if self.expect.is_some() && self.mode != Mode::Write {
             return Err("--expect requires --write".into());
         }
-        if parsed.batch.is_some() && !parsed.inputs.is_empty() {
+        if self.batch.is_some() && !self.inputs.is_empty() {
             return Err("--batch cannot be combined with positional sources".into());
         }
-        if parsed.inputs.is_empty() && parsed.menu {
+        if self.inputs.is_empty() && self.menu {
             return Err("Use menu in the batch file instead of --menu".into());
         }
-        Ok(parsed)
+        Ok(())
     }
 }
 
@@ -186,7 +118,7 @@ fn read(path: &Path) -> Result<Vec<u8>> {
     Ok(body)
 }
 
-fn batch(args: &Args, root: &Path) -> Result<(Batch, PathBuf)> {
+fn batch(args: &Args, options: &ProjectOptions, root: &Path) -> Result<(Batch, PathBuf)> {
     if !args.inputs.is_empty() {
         let sources = args
             .inputs
@@ -203,13 +135,13 @@ fn batch(args: &Args, root: &Path) -> Result<(Batch, PathBuf)> {
                 menu: args.menu,
                 sources,
             },
-            args.options.cwd.clone(),
+            options.cwd.clone(),
         ));
     }
     let path = args
         .batch
         .as_ref()
-        .map(|file| args.options.cwd.join(file))
+        .map(|file| options.cwd.join(file))
         .unwrap_or_else(|| root.join("netbaui.openapi.json"));
     let body = read(&path)?;
     let batch: Batch = serde_json::from_slice(body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&body))
@@ -813,17 +745,17 @@ impl Batch {
     }
 }
 
-fn execute(args: Args, report: &mut Report) -> Result<()> {
+fn execute(args: Args, options: ProjectOptions, report: &mut Report) -> Result<()> {
     let ws = if args.mode == Mode::List {
         None
     } else {
-        Some(Workspace::open(&args.options)?)
+        Some(Workspace::open(&options)?)
     };
     let root = match &ws {
         Some(ws) => ws.root.clone(),
         None => {
-            let file = args.options.cwd.join(
-                args.options
+            let file = options.cwd.join(
+                options
                     .config
                     .as_deref()
                     .unwrap_or(Path::new("netbaui.config.json")),
@@ -831,7 +763,7 @@ fn execute(args: Args, report: &mut Report) -> Result<()> {
             fs::canonicalize(file.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?
         }
     };
-    let (batch, dir) = batch(&args, &root)?;
+    let (batch, dir) = batch(&args, &options, &root)?;
     let (pages, digests) =
         batch.collect(&root, &dir, ws.as_ref(), report, &[], |_, _, _| Ok(()))?;
     let Some(ws) = ws else {
@@ -839,7 +771,7 @@ fn execute(args: Args, report: &mut Report) -> Result<()> {
         return Ok(());
     };
     let links = batch.links(&pages);
-    let plan = ws.batch(pages, links, &args.options)?;
+    let plan = ws.batch(pages, links, &options)?;
     for note in &plan.notes {
         report.warn(note.clone());
     }
@@ -867,35 +799,35 @@ fn execute(args: Args, report: &mut Report) -> Result<()> {
             "Operation behavior changed. Review the plan and use --write --expect HASH".into(),
         );
     }
-    let _lock = Workspace::open(&args.options)?.lock_writes()?;
-    let current = Workspace::open(&args.options)?;
-    plan.apply(&current, || crate::workspace::store::check(args.options))?;
+    let _lock = Workspace::open(&options)?.lock_writes()?;
+    let current = Workspace::open(&options)?;
+    plan.apply(&current, || crate::workspace::store::check(options))?;
     report.status = "written";
     Ok(())
 }
 
-pub(crate) fn run(args: Vec<String>, options: ProjectOptions) -> Result<ToolReport> {
-    let flags = || args.iter().take_while(|s| *s != "--");
-    if flags().any(|v| matches!(v.as_str(), "-h" | "--help")) {
-        return Ok(ToolReport {
-            output: vec![HELP.into()],
-            ..Default::default()
-        });
-    }
+pub fn failure(message: String) -> Result<ToolReport> {
+    finish(Report::default(), Err(message))
+}
 
-    let mut report = Report {
-        version: 1,
-        status: "blocked",
-        ..Default::default()
-    };
-    let result = Args::parse(args, options).and_then(|mut a| {
-        if a.mode != Mode::List {
-            crate::runtime::check_ui(&mut a.options)?;
+pub(crate) fn run(args: Args, mut options: ProjectOptions) -> Result<ToolReport> {
+    let mut report = Report::default();
+    let result = args.validate(&options).and_then(|()| {
+        if args.mode != Mode::List {
+            crate::runtime::check_ui(&mut options)?;
         }
-        let mode = a.mode;
-        execute(a, &mut report)?;
+        let mode = args.mode;
+        execute(args, options, &mut report)?;
         Ok(mode)
     });
+    finish(report, result)
+}
+
+fn finish(mut report: Report, result: Result<Mode>) -> Result<ToolReport> {
+    report.version = 1;
+    if result.is_err() {
+        report.status = "blocked";
+    }
     let code = match result {
         Err(message) => {
             report.diagnostics.push(Diagnostic {

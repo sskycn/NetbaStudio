@@ -78,23 +78,5 @@ try {
   run(legacy,project,'openapi','--check');
   run(legacy,project,'build','--manifest');
   run(legacy,project,'check','--deep');
-  if(process.argv[3]) {
-    const compiler=resolve(process.argv[3]);
-    const command=(...args)=>execFileSync(compiler,['--ui-root',ui,...args],
-      {cwd:project,env:{...env,NETBASTUDIO_BIN:binary},encoding:'utf8'});
-    command('openapi','--check');
-    command('upgrade','--check');
-    await development(project,async(url,preview)=>{
-      await studioHeaders(url);
-      assert.ok((await fetch(preview)).ok);
-    },{kit:compiler,flags:['--ui-root',ui],env:{...env,NETBASTUDIO_BIN:binary}});
-    // Build and verify the edited project without any companion in the environment.
-    const standalone={...env};
-    delete standalone.NETBASTUDIO_BIN;
-    for(const args of [['build','--manifest'],['check','--deep']]) {
-      execFileSync(compiler,['--ui-root',ui,...args],{cwd:project,env:standalone});
-    }
-    console.log('Optional forwarding and independent NetbaUI rebuild passed.');
-  }
   console.log('Identical generated files and output. Legacy → Studio → legacy recovery and rebuild passed.');
 } finally {rmSync(root,{recursive:true,force:true});}

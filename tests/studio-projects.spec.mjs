@@ -17,7 +17,7 @@ test('the local project manager isolates projects, live previews and unsaved dra
     const original=readFileSync(config,'utf8');
     mkdirSync(join(cwd,'occupied'));
     if (process.platform!=='win32') symlinkSync('existing',join(cwd,'link'));
-    child=spawn(binary,['studio','.'],{cwd});
+    child=spawn(binary,['studio','projects','.'],{cwd});
     let log='';
     child.stdout.on('data',chunk=>{log+=chunk;});
     child.stderr.on('data',chunk=>{log+=chunk;});

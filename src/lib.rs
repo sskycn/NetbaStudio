@@ -11,6 +11,7 @@ mod runtime;
 mod tools;
 mod workspace;
 
+pub use designer::openapi::{Args as OpenApi, Mode as OpenApiMode, failure as openapi_failure};
 #[cfg(feature = "studio")]
 use netbaui_compiler::init;
 pub use netbaui_compiler::{
@@ -19,7 +20,8 @@ pub use netbaui_compiler::{
     diagnostic,
 };
 pub use report::{Status, ToolReport};
-pub use tools::{Command, Development, cli, execute};
+pub use runtime::check_ui;
+pub use tools::{Command, Development, execute};
 pub use workspace::store::upgrade::Options as Upgrade;
 type StudioResult<T> = Result<T, String>;
 

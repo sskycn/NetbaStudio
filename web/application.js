@@ -147,7 +147,7 @@ function delivery(panel,{tree,changed,exists,notify}){
       }
       report.append(button('下载分析报告',()=>download('build-analysis.json',r)),
         button('下载发布配置',()=>download('netbaui.release.json',buildConfig)),
-        hint('放在项目配置旁，执行 netbastudio publish --config netbaui.release.json'));
+        hint('放在项目配置旁，执行 netba studio publish --config netbaui.release.json'));
       entries=[{date:new Date().toLocaleString(),folder:r.folder,bytes,ms:r.ms},...entries].slice(0,10);
       list();
       try{localStorage.setItem(key,JSON.stringify(entries));}catch{notify('历史记录未写入本机，导出已完成');}

@@ -36,7 +36,7 @@ export async function development(cwd,run,{env={},flags=[],base='/console/',kit}
   await new Promise(resolve => available.close(resolve));
   let dev;
   try {
-    dev = spawn(kit || binary,['dev','--port',String(port),'--base',base,...flags],{ cwd, env:{...process.env,...env} });
+    dev = spawn(kit || binary,[...(kit && kit!==binary ? [] : ['studio']),'dev','--port',String(port),'--base',base,...flags],{ cwd, env:{...process.env,...env} });
     let log = '';
     dev.stdout.on('data',chunk => { log += chunk; });
     dev.stderr.on('data',chunk => { log += chunk; });

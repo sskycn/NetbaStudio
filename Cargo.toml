@@ -9,11 +9,6 @@ repository = "https://github.com/sskycn/NetbaStudio"
 [lib]
 name = "netba_tools"
 
-[[bin]]
-name = "netbastudio"
-path = "src/main.rs"
-required-features = ["studio"]
-
 [features]
 default = ["studio"]
 studio = [
@@ -64,7 +59,7 @@ codegen-units = 8
 strip = "symbols"
 
 [dependencies]
-netbaui-compiler = { git = "https://github.com/sskycn/netbaui.git", rev = "f163d5a7d7dd2c3be4d25e46409386072be66c0e", features = ["project"] }
+netbaui-compiler = { git = "https://github.com/sskycn/netbaui.git", rev = "f1faf33f1ca1b3f3b7d70026bb33d30138351927", features = ["project"] }
 serde = { version = "1", features = ["derive"] }
 swc_common = "=28.0.0"
 swc_html_ast = "=28.0.0"

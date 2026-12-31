@@ -81,7 +81,14 @@ fn headless_watch_stops_on_the_host_channel() {
 #[test]
 fn compiler_failures_and_openapi_diagnostics_keep_their_public_shapes() {
     let (_fixture, mut options) = fixture();
-    let blocked = execute(options.clone(), Command::OpenApi(vec!["--invalid".into()])).unwrap();
+    let blocked = execute(
+        options.clone(),
+        Command::OpenApi(netba_tools::OpenApi {
+            menu: true,
+            ..Default::default()
+        }),
+    )
+    .unwrap();
     assert_eq!(blocked.status, Status::Failure);
     assert_eq!(blocked.data["status"], "blocked");
     assert!(
@@ -102,24 +109,12 @@ fn compiler_failures_and_openapi_diagnostics_keep_their_public_shapes() {
 }
 
 #[test]
-fn host_can_parse_and_render_without_global_streams() {
-    use netba_tools::{
-        ToolReport,
-        cli::{Action, parse},
-    };
+fn host_can_render_without_global_streams() {
+    use netba_tools::ToolReport;
     let (_dir, opts) = fixture();
-    let mut invocation = parse(["check", "--deep", "--json"].map(str::to_string)).unwrap();
-    let Action::Tool(command) = invocation.action else {
-        panic!("Expected check")
-    };
-    assert!(matches!(command, Command::Check { deep: true }));
-    invocation.options.cwd = opts.cwd;
-    invocation.options.ui_root = opts.ui_root;
-    let report = execute(invocation.options, command).unwrap();
+    let report = execute(opts, Command::Check { deep: true }).unwrap();
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
-    report
-        .write_to(invocation.json, &mut stdout, &mut stderr)
-        .unwrap();
+    report.write_to(true, &mut stdout, &mut stderr).unwrap();
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&stdout).unwrap(),
         report.data

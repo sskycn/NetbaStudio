@@ -2,19 +2,19 @@
 
 [English](dev-studio.md) · [精简版 App Shell](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/app-shell.zh-CN.md#从空白工作台开始) · [原生编译器](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/compiler-rust.zh-CN.md) · [业务模块与扩展](studio-modules.zh-CN.md)
 
-运行 `netbastudio dev` 启动 Netba Studio。可以调整项目主题，也可以从文件或 URL 导入接口文档，生成和同步后台操作页面。在已安装匹配 CLI 的环境里运行以下命令。
+运行 `netba studio dev` 启动 Netba Studio。可以调整项目主题，也可以从文件或 URL 导入接口文档，生成和同步后台操作页面。在已安装匹配 CLI 的环境里运行以下命令。
 
 ```sh
-netbastudio init my-app --template shell
+netba studio init my-app --template shell
 cd my-app
-netbastudio dev
+netba studio dev
 ```
 
-已有项目只需最后一条命令。从源码仓库试用时，先运行 `pnpm build`，再运行 `./kit/netbastudio init my-app --template shell` 和 `./kit/netbastudio dev --config my-app/netbaui.config.json`。
+已有项目只需最后一条命令。从源码仓库试用时，先运行 `pnpm build`，再运行 `netba studio init my-app --template shell` 和 `netba studio dev --config my-app/netbaui.config.json`。
 
-终端会打印两个地址。打开带 **Netba Studio** 的本机地址，优先复用当前源码目录的本机端口。端口被占用时会换用新地址，浏览器存储也会隔离。应用预览仍按 `host`、`port` 和 `base` 提供构建产物，不注入编辑器脚本。可加 [`--reload`](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/workflow.zh-CN.md#本地开发与交付) 自动刷新开发页面。只需应用预览时用 `netbastudio dev --no-studio`，仅监听源码时用 `netbastudio watch`。Ctrl+C 会关闭服务。
+终端会打印两个地址。打开带 **Netba Studio** 的本机地址，优先复用当前源码目录的本机端口。端口被占用时会换用新地址，浏览器存储也会隔离。应用预览仍按 `host`、`port` 和 `base` 提供构建产物，不注入编辑器脚本。可加 [`--reload`](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/workflow.zh-CN.md#本地开发与交付) 自动刷新开发页面。只需应用预览时用 `netba ui dev`，仅监听源码时用 `netba studio watch`。Ctrl+C 会关闭服务。
 
-批量生成和 CI 检查可使用 [`netbastudio openapi`](openapi-cli.zh-CN.md)。命令行与编辑器共用 `.netbaui/studio.json`。在命令行写入后，请刷新 Studio 以读取新配置。
+批量生成和 CI 检查可使用 [`netba studio openapi`](openapi-cli.zh-CN.md)。命令行与编辑器共用 `.netbaui/studio.json`。在命令行写入后，请刷新 Studio 以读取新配置。
 
 ## 可视化工作台
 
@@ -27,7 +27,7 @@ netbastudio dev
 3. 双击叶节点修改文本。拖动选区右侧和底边手柄调整宽高，拖动面包屑旁的工具调整内外边距、间隙、Grid 行列和 Flex 布局。按住 Alt 可取消吸附。按住 Shift 多选元素，批量设置共享样式。属性面板可查看盒模型、计算值、设计变量和匹配的样式来源。
 4. 在 **生效范围** 选择已有媒体查询或添加最大宽度断点。断点偏好按项目保存在本机，设置属性后写入标准 CSS。可切换 Hover、Focus、Active 和 Disabled 状态。清空值可移除能安全保留注释的声明。共享类会影响所有匹配元素，可选择 **新建独立类** 单独调整。
 5. **设计** 和 **分屏** 近似展示结构，不执行项目脚本。面包屑旁会提示横向溢出。**预览** 在临时目录构建全部草稿，通过独立本机端口运行。**多屏** 用桌面、平板和手机三个独立视口加载同一构建，每个视口都可能发出网络请求。只预览可信项目。点击 **独立调试草稿** 可使用浏览器开发者工具，临时地址在下一次预览或关闭服务后失效。**运行** 打开已保存的应用。
-6. **保存** 会暂存并检查所有改动，并排显示原文件和拟写入内容，确认后写入并重新构建。**构建** 对已保存的项目执行完整构建。发布时运行 `netbastudio build --max-compress`。工作台脚本、专用元数据和画布选中标记不会进入网站产物。
+6. **保存** 会暂存并检查所有改动，并排显示原文件和拟写入内容，确认后写入并重新构建。**构建** 对已保存的项目执行完整构建。发布时运行 `netba studio build --max-compress`。工作台脚本、专用元数据和画布选中标记不会进入网站产物。
 
 ### 复用与源码定位
 
@@ -95,19 +95,19 @@ IndexedDB 与项目目录 `.netbaui/drafts/` 分别按文件增量保存。后�
 
 ## 创建与交付应用
 
-用 `netbastudio init demo --template minimal` 新建空白项目，进入目录后运行 `netbastudio dev --base / --manifest`。打开工作台 **应用**，选择模板，点击 **生成并审阅**，核对差异再确认写入。使用默认的 `pages`、`layouts` 目录。遇到非初始首页会停止创建。首次审阅后，`src/application.json` 记录公开配置和生成文件摘要。后续生成会保留并提示手改文件，请核对调用方。先保存已打开的编辑。联合生成直接审阅暂存构建，不再逐一打开标签页。删除路由或取消发布时，只有摘要一致的废弃生成文件才会列入删除清单。存在静态引用、活动草稿或手改旧稿时，先核对并迁移。跨目录复制会调整副本内的相对路径。手动改名后请检查动态链接、服务端重写和应用配置。
+用 `netba studio init demo --template minimal` 新建空白项目，进入目录后运行 `netba studio dev --base / --manifest`。打开工作台 **应用**，选择模板，点击 **生成并审阅**，核对差异再确认写入。使用默认的 `pages`、`layouts` 目录。遇到非初始首页会停止创建。首次审阅后，`src/application.json` 记录公开配置和生成文件摘要。后续生成会保留并提示手改文件，请核对调用方。先保存已打开的编辑。联合生成直接审阅暂存构建，不再逐一打开标签页。删除路由或取消发布时，只有摘要一致的废弃生成文件才会列入删除清单。存在静态引用、活动草稿或手改旧稿时，先核对并迁移。跨目录复制会调整副本内的相对路径。手动改名后请检查动态链接、服务端重写和应用配置。
 
 * **企业官网** 提供公共页头、带插槽的产品卡片、新闻和联系表单。请接入表单 POST 服务。**内容网站** 还提供分页、分类、标签和客户端搜索。发布前替换示例域名。编辑 `src/content/*.md` 后再次生成并审阅，独立 CLI 构建使用已审阅的 HTML。Front Matter 使用 `---` 和单行字段，填写 `title`、`slug`、ISO 日期 `date`、`description`、`category` 和逗号分隔的 `tags`。支持标题、段落、无序列表、加粗、行内代码和 HTTPS 链接。原始 HTML 按文字显示。
 * **进销存管理系统** 可接入 OpenAPI 向导生成的 `products`、`categories`、`suppliers` 页面。先创建这三个资源，只有未改动的独立入口会自动接入。核对 `scripts/data-contracts.ts` 的接口与字段。相同单据草稿重试沿用 `requestId`，服务端必须按标识去重、校验权限、核价、检查库存并原子提交整单。结果不明时可在同一标签页刷新，查询回执或重试原单。批量删除分别提供继续未执行项和重试明确失败项。网络中断、回执不明确或取消时已发出的请求需人工核对。
 * **登录与权限** 可选。服务端处理登录表单 POST、返回 `{name, roles}` 的会话 GET、退出 POST、Cookie、CSRF 及最终授权。会话失效返回 401 后跳转登录页。角色设置仅影响交互和可见性，私有资源必须由服务端保护。定制请求适配器需要自行上报过期事件。
 * **路由与布局** 支持子路径和父子布局片段、静态页、单参数枚举 SSG、懒加载 CSR 视图与 SSR 模板。宿主按 `application.routes.json` 实现路径重写、重定向、状态码与数据加载，原生 SSR 清单提供渲染计划。**组件版本** 支持带三段式版本号的独立静态 HTML 片段，联合审阅前比对参数和插槽名称。脚本迁移及外部依赖需要手动处理。
-* **构建与交付** 使用已保存源码，生成 `release-site` 或 `release-server`，再重新规划做深度校验。可查看分析、警告和本机最近十次体积记录。独立构建时，在 `extra` 中加入站点的 `feed.xml`、`sitemap.xml` 或服务端的 `application.routes.json`。运行 `netbastudio build` 与 `netbastudio check --deep` 时使用相同选项，SSR 需要 `--manifest --base /`。私有配置放到 `src` 之外。
+* **构建与交付** 使用已保存源码，生成 `release-site` 或 `release-server`，再重新规划做深度校验。可查看分析、警告和本机最近十次体积记录。独立构建时，在 `extra` 中加入站点的 `feed.xml`、`sitemap.xml` 或服务端的 `application.routes.json`。运行 `netba studio build` 与 `netba studio check --deep` 时使用相同选项，SSR 需要 `--manifest --base /`。私有配置放到 `src` 之外。
 
 ### 变更与发布
 
 在路由树中核对展开后的地址和输出文件。动态模式与其他页面重叠会被拒绝，父级布局按层嵌套。Sitemap 包含有确定地址的自定义页面，排除重定向、参数模式与错误页。生成的公开页面带规范链接，手写页面保留原有元数据。在站点外观中按行填写导航标题和页面文件名，以空格分隔。受限静态页面与 SSR 页面需由宿主在输出前按清单校验权限。
 
-文章头部加入 `draft: true` 可取消发布。新版 Studio 首次生成后，可脱离编辑器运行 `netbastudio content --json` 预览变更，`netbastudio content --write` 更新集合并构建。命令读取 `src/content` 下第一层 Markdown 文件，检查文件归属并暂存构建。常驻 Studio 中只改文章正文可仅重建该页。新启动的 CLI 可能重新编译全部页面，内容一致的文件保持原样。站点外壳或路由设置变化后，请在 Studio 中重新生成。普通 `build` 使用上次发布的 HTML。
+文章头部加入 `draft: true` 可取消发布。新版 Studio 首次生成后，可脱离编辑器运行 `netba studio content --json` 预览变更，`netba studio content --write` 更新集合并构建。命令读取 `src/content` 下第一层 Markdown 文件，检查文件归属并暂存构建。常驻 Studio 中只改文章正文可仅重建该页。新启动的 CLI 可能重新编译全部页面，内容一致的文件保持原样。站点外壳或路由设置变化后，请在 Studio 中重新生成。普通 `build` 使用上次发布的 HTML。
 
 在 **组件版本** 下创建片段，填写标题参数、插槽和可选按钮文案参数，再到数据面板为实例容器绑定原生点击事件。修改前请导出版本。勾选使用方可将新版本另存到同目录，只更新所选文件的静态引用。不勾选时原地升级。可在升级历史中选择版本并对比，直接回退要求此后未修改文件。长期留存请使用导出文件。
 
@@ -119,9 +119,9 @@ IndexedDB 与项目目录 `.netbaui/drafts/` 分别按文件增量保存。后�
 
 在 **文件 → 工程历史** 选择一项操作，审阅并联合撤销文件变更、移动或删除。工程生成中断时保留预写记录。恢复前会校验当前内容摘要、引用及暂存构建。每个项目的 `.netbaui/history` 最多保留 40 项已完成操作，合计不超过 64 MiB。该目录只供本地使用，请勿提交、发布或作为唯一备份。
 
-交付成功后点击 **下载发布配置**，将 `netbaui.release.json` 放在原项目配置旁，执行 `netbastudio publish --config netbaui.release.json`。使用相同的工具和源码即可复现本次构建。配置包含交付目录、路径前缀、压缩选项及附带文件，排除本机监听地址和端口。更改构建设置后请重新下载。配置文件放在部署目录外。
+交付成功后点击 **下载发布配置**，将 `netbaui.release.json` 放在原项目配置旁，执行 `netba studio publish --config netbaui.release.json`。使用相同的工具和源码即可复现本次构建。配置包含交付目录、路径前缀、压缩选项及附带文件，排除本机监听地址和端口。更改构建设置后请重新下载。配置文件放在部署目录外。
 
-在项目根目录运行 `netbastudio publish --json`，更新 Studio 内容集合、校验路由与页面输出、构建并用全新编译结果深度校验。结果包含 `changes`、`rebuilt` 和 `verified`。无应用模型的工程直接构建并深度检查。应用配置发生变化时请先在 Studio 重新生成。Studio 交付会拒绝过期的 Markdown 产物。此命令不上传文件。
+在项目根目录运行 `netba studio publish --json`，更新 Studio 内容集合、校验路由与页面输出、构建并用全新编译结果深度校验。结果包含 `changes`、`rebuilt` 和 `verified`。无应用模型的工程直接构建并深度检查。应用配置发生变化时请先在 Studio 重新生成。Studio 交付会拒绝过期的 Markdown 产物。此命令不上传文件。
 
 #### 可视化计算与事件步骤
 
@@ -147,7 +147,7 @@ IndexedDB 与项目目录 `.netbaui/drafts/` 分别按文件增量保存。后�
 
 ## 管理本地项目
 
-对已存在、可信的工作目录执行 `netbastudio projects DIRECTORY`，打开终端打印的 **Netba Studio Projects** 地址。仅列出直接包含 `netbaui.config.json` 的一级子目录，不跟随链接。项目名须以字母或数字开头，可包含字母、数字、短横线和下划线，最多 128 个 UTF-8 字节。
+对已存在、可信的工作目录执行 `netba studio projects DIRECTORY`，打开终端打印的 **Netba Studio Projects** 地址。仅列出直接包含 `netbaui.config.json` 的一级子目录，不跟随链接。项目名须以字母或数字开头，可包含字母、数字、短横线和下划线，最多 128 个 UTF-8 字节。
 「创建项目」复用 `init`，只创建新目录。「启动」复用 `dev --reload` 的开发流程。每个编辑器在独立标签页打开，停止项目前请保存重要草稿。刷新管理页不会中断项目。
 
 最多同时运行四个项目。源码和输出须位于项目内，启动时固定两个目录，自动分配独立的回环端口，不修改配置。调整目录后请停止并重新启动项目。停止前先保存。Ctrl+C 结束全部会话。管理页不提供删除项目或任意目录浏览，普通 `dev` 不启用项目管理。
@@ -224,11 +224,11 @@ window.addEventListener('pagehide', event => {
 
 ### 接口变化时保留设计
 
-`netbaui.openapi.json` 负责来源、操作选择、页面映射和菜单。将设计随 `.netbaui/studio.json` 一起提交，Studio 和 `netbastudio openapi` 同步时会读取该文件。使用新设置前请统一升级本地和 CI 的 CLI。旧项目首次同步可能需要更新共享的 `resource.js`。
+`netbaui.openapi.json` 负责来源、操作选择、页面映射和菜单。将设计随 `.netbaui/studio.json` 一起提交，Studio 和 `netba studio openapi` 同步时会读取该文件。使用新设置前请统一升级本地和 CI 的 CLI。旧项目首次同步可能需要更新共享的 `resource.js`。
 
 - 先按操作 ID，再按方法和路径匹配。字段按所属操作、参数位置和名称匹配。保留兼容的标题、显隐、顺序、列宽、格式、输入提示、控件及按钮设置。未改名的字段继续采用文档标题。
 - 新字段排在原有字段之后。隐藏字段变为必填时恢复显示。类型不再适用时，恢复默认显示格式或控件并提示。约束、枚举和请求路径来自新文档。
-- 字段改名按移除和新增处理。操作类型或行级位置改变时需重新核对设计。请求方法变化仍需确认。手改冲突和过期预览会阻止覆盖。同步后可用 `netbastudio openapi --check --json` 验证清单所管理的页面。
+- 字段改名按移除和新增处理。操作类型或行级位置改变时需重新核对设计。请求方法变化仍需确认。手改冲突和过期预览会阻止覆盖。同步后可用 `netba studio openapi --check --json` 验证清单所管理的页面。
 
 ## 数据字典和关联接口
 
@@ -238,9 +238,9 @@ window.addEventListener('pagehide', event => {
 
 ```sh
 pnpm build
-./kit/netbastudio init my-directory --template shell
+netba studio init my-directory --template shell
 cp docs/dictionary-example/* my-directory/
-./kit/netbastudio dev --config my-directory/netbaui.config.json
+netba studio dev --config my-directory/netbaui.config.json
 ```
 
 1. 打开 **批量生成 → 设计页面**，展开表格列 `status`，点击 **从枚举创建**。把 `enabled`、`disabled` 的显示名称改为“已启用”“已停用”。在 **绑定字段** 中勾选其他 `status` 字段。页面显示中文，查询和提交仍使用接口原值。
@@ -269,9 +269,9 @@ Studio 只使用模拟选项。生成页面沿用项目 API 基址、`request` �
 
 ```sh
 pnpm build
-./kit/netbastudio init my-console --template shell
+netba studio init my-console --template shell
 cp docs/openapi-example/* my-console/
-./kit/netbastudio dev --config my-console/netbaui.config.json
+netba studio dev --config my-console/netbaui.config.json
 ```
 
 1. 在 **接口来源** 选择文档，点击 **读取接口**，或点 **读取全部** 刷新所有来源。可以添加、移除、排序来源。填写项目内相对路径或 HTTP(S) 原文地址，按来源设置请求前缀。受保护的文档请使用项目内的本地副本。不能在批次 URL 中保存凭据、查询串或片段。
@@ -282,7 +282,7 @@ cp docs/openapi-example/* my-console/
 
 接口更新后直接再次 **查看变更**。只有内容变化的文件会被改写。手改冲突或预览过期会阻止整批写入。只更新了文档时可再次预览，项目或清单被外部修改后请先核对草稿，再点 **重新载入**。清单草稿在当前标签页内保留，刷新浏览器会丢弃未保存的修改。
 
-编辑器只管理默认清单和项目内的普通文件，拒绝绝对路径、上级目录、顶层隐藏目录和符号链接。其他清单和外部路径可用 [`netbastudio openapi --batch`](openapi-cli.zh-CN.md)。CI 使用 `netbastudio openapi --check --json`。示例文档不提供后端，打开生成页面会访问所配置的业务接口。
+编辑器只管理默认清单和项目内的普通文件，拒绝绝对路径、上级目录、顶层隐藏目录和符号链接。其他清单和外部路径可用 [`netba studio openapi --batch`](openapi-cli.zh-CN.md)。CI 使用 `netba studio openapi --check --json`。示例文档不提供后端，打开生成页面会访问所配置的业务接口。
 
 ## 接口映射
 
@@ -332,7 +332,7 @@ Studio 优先用唯一的 `operationId` 匹配，再按请求方法和路径匹�
 | `src/scripts/api.js`、`src/scripts/members.js` | 仅在缺失时创建。项目接入鉴权、错误转换及可见性规则 |
 | `src/layouts/menu.html`、共享布局、模板偏好脚本 | 选择接入菜单或主题时逐文件审阅补丁 |
 
-适配器导出 `request({ operation, method, path, query, body, signal })`，返回解析后的数据。无正文成功可返回 null。抛出的错误可用 `error.fields` 按字段名提供校验消息。页面入口的 `can(operation, row)` 控制操作可见性与提交前的检查。授权由服务端完成。生成页面依赖 JavaScript，使用标准 ES 模块，无需框架。停止开发服务后，可直接运行 `netbastudio check` 和 `netbastudio build`。
+适配器导出 `request({ operation, method, path, query, body, signal })`，返回解析后的数据。无正文成功可返回 null。抛出的错误可用 `error.fields` 按字段名提供校验消息。页面入口的 `can(operation, row)` 控制操作可见性与提交前的检查。授权由服务端完成。生成页面依赖 JavaScript，使用标准 ES 模块，无需框架。停止开发服务后，可直接运行 `netba studio check` 和 `netba studio build`。
 
 ## 限制与写入保护
 

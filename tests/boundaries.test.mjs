@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readdirSync,readFileSync} from 'node:fs';
+import {existsSync,readdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import ts from 'typescript';
@@ -9,6 +9,10 @@ test('Studio modules use the public SDK and keep native dependencies one-way',()
   const manifest=readFileSync(join(root,'Cargo.toml'),'utf8');
   assert.match(manifest,/netbaui-compiler = \{ git = "https:\/\/github.com\/sskycn\/netbaui.git", rev = "[a-f0-9]{40}"/);
   assert.doesNotMatch(manifest,/netbaui-compiler[^\n]*\bpath\s*=/);
+  assert.doesNotMatch(manifest,/\[\[bin\]\]/);
+  for (const file of ['src/main.rs','src/tools/cli.rs','scripts/pack.mjs']) {
+    assert.ok(!existsSync(join(root,file)),file);
+  }
   const layers=['workspace','designer','build','tools','editor','core'];
   const src=join(root,'src');
   for(const path of readdirSync(src,{recursive:true}).filter(p=>p.endsWith('.rs'))) {
@@ -16,7 +20,7 @@ test('Studio modules use the public SDK and keep native dependencies one-way',()
     assert.doesNotMatch(code,/__bridge|run_bridge|compiler\/rust\/src|\.\.\/netbaui\//,path);
     const owner=path.split(/[\\/]/)[0];
     if(!['core','editor'].includes(owner))assert.doesNotMatch(code,/include_(str|bytes)!\("[^"]*web\//,path);
-    if(owner==='main.rs' || owner==='lib.rs') continue;
+    if(owner==='lib.rs') continue;
     for(const dependency of layers.slice(layers.indexOf(owner)+1)) {
       assert.doesNotMatch(code,new RegExp('\\b'+dependency+'::'),path+' depends on '+dependency);
     }

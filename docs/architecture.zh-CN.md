@@ -1,4 +1,4 @@
-# Netba Studio 架构与 NetbaCLI 迁移计划
+# Netba Studio 架构与 Netba CLI 集成
 
 [English](architecture.md) · [构建与安装](../README.zh-CN.md) · [原始迁移与回滚](migration-log.md)
 
@@ -49,9 +49,9 @@
 - 使用 `on`、`emit` 订阅或发布事件，单个订阅者异常不影响其他订阅者。使用 `provide`、`service` 提供或获取当前有效服务。
 - 按模块前缀命名，同类同名注册会被拒绝。激活失败只清理当前模块。NetbaDB、NetbaIoT、NetbaServer 可以分别接入视图。本次不加载项目脚本或第三方插件。
 
-## NetbaCLI 的下一步
+## Netba CLI 与库接口
 
-[迁移清单与接口约定](netbacli.md) 记录共享源码、工具宿主分工和命令对照流程。共享解析器 `cli::parse` 接收不含可执行文件名的参数。重复别名、正反开关并用、空值、无效端口和冲突写入参数会在操作前报错。OpenAPI 仍沿用版本化诊断。宿主通过 `ToolReport::write_to` 选择 JSON 或文本，通过 `Status::exit_code` 获取退出码。`Development::watch` 和 `Development::dev` 可供无界面宿主调用。
+[迁移清单与接口约定](netbacli.md) 记录共享源码、工具宿主分工和命令对照流程。Netba CLI 内的解析器 `cli::parse` 接收不含可执行文件名的参数。重复别名、正反开关并用、空值、无效端口和冲突写入参数会在操作前报错。OpenAPI 仍沿用版本化诊断。宿主通过 `ToolReport::write_to` 选择 JSON 或文本，通过 `Status::exit_code` 获取退出码。`Development::watch` 和 `Development::dev` 可供无界面宿主调用。
 
 结束 `watch` 或 `dev` 后，先运行 `build` 再运行 `check --deep`。开发模式和生产模式的资源名称可能不同，直接核对开发产物可能报 `NB2001`。
 
@@ -60,7 +60,7 @@ Cargo 包仍为 `netbastudio`，库目标为 `netba_tools`。禁用默认的 `st
 1. 在 NetbaCLI 适配器中调用 `execute(ProjectOptions, Command)`，覆盖 init、build、check、test、openapi、upgrade、content 和 publish。调用方显式传入工作目录与匹配的运行库。
 2. 通过 `Development::open` 复用 watch 和 dev。宿主订阅 Ready、Built、Request 事件，自行管理退出信号和 `Message::Stop`。Studio 继续负责可视化交互、编辑会话及草稿恢复。
 3. 对照现有命令的参数、文本、JSON、退出码与产物。成功、失败和检查待处理分别对应 0、1、2。保留 SDK 原诊断码，参数、编辑器和 OpenAPI 的兜底码分别为 NB5002、NB8001、NB8002。
-4. 对照通过后再迁移共享库、独立版本及仓库，两个宿主都锁定经过验证的版本。现有命令保留兼容入口。
+4. Netba CLI 锁定本库和 SDK 的版本，负责完整包和无界面包的发布。
 
 ```sh
 cargo clippy --release --locked --no-default-features --lib -- -D warnings
@@ -69,10 +69,9 @@ pnpm build
 pnpm test
 pnpm test:browser tests/concurrency.spec.mjs --project chromium
 pnpm benchmark
-pnpm pack:studio
 ```
 
-CI 在三平台执行 Rust、Node 和打包测试。三平台从隔离源码树验证无界面工具库。Windows 和 macOS 增加 Chromium 基础场景，macOS 另跑 WebKit 基础场景，Linux 跑完整的 Chromium、Firefox 和 WebKit。基准涵盖连续编辑、已打开文件切换、资源保留和大列表过滤。标签切换延迟统计同步点击处理时间，绘制性能另行测量。
+CI 在三平台执行 Rust、Node 和集成测试。三平台从隔离源码树验证无界面工具库。Windows 和 macOS 增加 Chromium 基础场景，macOS 另跑 WebKit 基础场景，Linux 跑完整的 Chromium、Firefox 和 WebKit。基准涵盖连续编辑、已打开文件切换、资源保留和大列表过滤。标签切换延迟统计同步点击处理时间，绘制性能另行测量。
 
 在本次 macOS 测试机上，单个 WebKit 进程连续打开第 64 个页面时会出现导航超时，纯静态 HTML 对照也能复现。可用以下命令分四组运行全部用例，每组启动新进程并单独保留失败记录。
 

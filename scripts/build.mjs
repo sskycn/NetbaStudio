@@ -15,15 +15,10 @@ try {
   const lock = runtime(join(stage,'ui'));
   if(process.argv.includes('--update-runtime')) writeFileSync('runtime.json',JSON.stringify(lock,null,2)+'\n');
   assert.deepEqual(lock,JSON.parse(readFileSync('runtime.json')),'SDK runtime differs from runtime.json');
-  cargo('--bin','netbastudio');
-  const bin = 'netbastudio'+exe;
-  copyFileSync(join(target,bin),join(stage,bin));
-  const pkg=JSON.parse(readFileSync('package.json'));
-  assert.equal(execFileSync(join(stage,bin),['--version'],{encoding:'utf8'}).trim(),pkg.version);
   copyFileSync(join(target,'examples/compile'+exe),join(stage,'compile-fixture'+exe));
   const old = stage + '-old';
   if (existsSync('kit')) {
-    if(!existsSync(join('kit',bin))) throw Error('Refusing to replace a non-Studio kit directory');
+    if(!existsSync(join('kit','compile-fixture'+exe))) throw Error('Refusing to replace a non-Studio kit directory');
     renameSync('kit',old);
   }
   try { renameSync(stage,'kit'); }

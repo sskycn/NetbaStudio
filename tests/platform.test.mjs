@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {spawnSync,execFileSync} from 'node:child_process';
 import {cpSync,mkdtempSync,rmSync,existsSync,readFileSync,writeFileSync,mkdirSync,appendFileSync} from 'node:fs';
 import {createRegistry} from '../web/extension.js';
-import {binary,kit,exe} from './kit.mjs';
+import {binary,kit} from './kit.mjs';
 import {development} from './studio-workspace.mjs';
 
 test('bundled modules have an isolated lifetime, even when closed during activation',async()=>{
@@ -38,7 +38,7 @@ test('reject a mismatched distribution before creating a project',t=>{
   const pkg=join(cwd,'ui/package.json');
   const original=readFileSync(pkg);
   const reject=()=>{
-    const run=spawnSync(join(cwd,'netbastudio'+exe),['init','demo'],{cwd,encoding:'utf8'});
+    const run=spawnSync(binary,['ui','init','demo','--ui-root',join(cwd,'ui')],{cwd,encoding:'utf8'});
     assert.equal(run.status,1);
     assert.match(run.stderr,/--ui-root/);
     assert.ok(!existsSync(join(cwd,'demo')));

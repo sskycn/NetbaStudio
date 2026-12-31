@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, env, fs, path::Path};
 
 /// Check the exact SDK runtime before any command can change a project.
 /// An explicit UI root may be a full NetbaUI package with additional files.
-pub(crate) fn check_ui(options: &mut ProjectOptions) -> Result<(), String> {
+pub fn check_ui(options: &mut ProjectOptions) -> Result<(), String> {
     let path = match &options.ui_root {
         Some(path) => options.cwd.join(path),
         None => env::current_exe()

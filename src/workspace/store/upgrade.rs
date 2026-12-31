@@ -127,7 +127,7 @@ fn restore(ws: &Workspace, id: &str, options: &ProjectOptions) -> Result<Plan> {
 }
 
 impl Options {
-    pub(crate) fn validate(&self, verify: bool) -> Result<()> {
+    pub fn validate(&self, verify: bool) -> Result<()> {
         if (verify && self.write)
             || self.write != self.expect.is_some()
             || self.expect.as_deref() == Some("")

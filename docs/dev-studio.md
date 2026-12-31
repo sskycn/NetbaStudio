@@ -2,19 +2,19 @@
 
 [简体中文](dev-studio.zh-CN.md) · [Blank App Shell](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/app-shell.md#start-with-a-blank-workbench) · [Native compiler](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/compiler-rust.md) · [Business modules and extensions](studio-modules.md)
 
-Start Netba Studio with `netbastudio dev`. Use it to adjust project styles, generate operation pages from a file or URL, and update the pages when the API changes.
+Start Netba Studio with `netba studio dev`. Use it to adjust project styles, generate operation pages from a file or URL, and update the pages when the API changes.
 
 ```sh
-netbastudio init my-app --template shell
+netba studio init my-app --template shell
 cd my-app
-netbastudio dev
+netba studio dev
 ```
 
-For an existing project run just the last command. From a source checkout, run `pnpm build`, `./kit/netbastudio init my-app --template shell` and `./kit/netbastudio dev --config my-app/netbaui.config.json`.
+For an existing project run just the last command. From a source checkout, run `pnpm build`, `netba studio init my-app --template shell` and `netba studio dev --config my-app/netbaui.config.json`.
 
-Open the **Netba Studio** URL printed in the terminal. Studio tries to reuse the loopback port for this source directory. A busy port forces a different origin with separate browser storage. The other URL serves the application using the configured host, port and base. Studio leaves the preview HTML untouched. Add [`--reload`](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/workflow.md#local-development-and-delivery) to refresh the development page automatically. Run `netbastudio dev --no-studio` for application preview alone, or `netbastudio watch` to rebuild without either server. Stop with Ctrl+C.
+Open the **Netba Studio** URL printed in the terminal. Studio tries to reuse the loopback port for this source directory. A busy port forces a different origin with separate browser storage. The other URL serves the application using the configured host, port and base. Studio leaves the preview HTML untouched. Add [`--reload`](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/workflow.md#local-development-and-delivery) to refresh the development page automatically. Run `netba ui dev` for application preview alone, or `netba studio watch` to rebuild without either server. Stop with Ctrl+C.
 
-For batch generation and CI checks, use [`netbastudio openapi`](openapi-cli.md). The editor and CLI share `.netbaui/studio.json`. Reload Studio after writing changes from the command line.
+For batch generation and CI checks, use [`netba studio openapi`](openapi-cli.md). The editor and CLI share `.netbaui/studio.json`. Reload Studio after writing changes from the command line.
 
 ## Visual workbench
 
@@ -27,7 +27,7 @@ Choose **可视化工作台** from Studio or a running project in the launcher. 
 3. Double-click a leaf to edit text. Use the right and bottom grips for width and height. Drag the controls beside the breadcrumbs for margin, padding, gap, Grid tracks and Flex settings. Hold Alt to bypass snapping. Shift-click elements for a shared style rule. The inspector supports the box model, computed values, design variables and links to matching source rules.
 4. Select **生效范围** for a media query or add a maximum width. The project preference is local to the browser. Applying a property writes a normal CSS rule. Choose a state such as Hover, Focus, Active or Disabled. Clearing a value removes that declaration when its comments can be preserved. Shared classes affect every matching element. Select **新建独立类** to isolate a change.
 5. **设计** and **分屏** approximate the page without running project scripts. Check horizontal overflow beside the breadcrumbs. **预览** builds all changed tabs in a temporary directory and serves the result on another loopback origin. **多屏** loads the same build in independent desktop, tablet and phone frames. Scripts can make network requests in each frame. Preview trusted projects only. **独立调试草稿** opens this build for browser developer tools until the next preview or shutdown. **运行** opens the saved app.
-6. **保存** stages all changed files and checks the build. Review the differences, then confirm to write and rebuild. **构建** rebuilds the saved project. Run `netbastudio build --max-compress` for distribution. Workbench scripts, metadata and overlays stay outside site bundles.
+6. **保存** stages all changed files and checks the build. Review the differences, then confirm to write and rebuild. **构建** rebuilds the saved project. Run `netba studio build --max-compress` for distribution. Workbench scripts, metadata and overlays stay outside site bundles.
 
 ### Reuse and source navigation
 
@@ -95,19 +95,19 @@ The [inventory fixture](https://github.com/sskycn/netbaui/blob/main/tests/fixtur
 
 ## Create and deliver an application
 
-Run `netbastudio init demo --template minimal`. In that directory run `netbastudio dev --base / --manifest`. Open **应用** in the workbench, choose a template, select **生成并审阅**, inspect the diff and confirm. Use the default `pages` and `layouts` roots. An unrelated homepage stops creation. After first review, `src/application.json` contains public settings and generated file digests. Hand edits to generated files are preserved and reported. Check callers manually. Save open edits first. Application changes are reviewed as one staged build without opening a tab per file. Removing a route or unpublishing an article proposes deletion only for obsolete, unchanged outputs. Incoming static references, active drafts and edits to obsolete files block deletion. Move hand edits to an owned page before trying again. Copies rebase relative references inside the copied tree. Check computed links, server rewrites and application settings after manual file changes.
+Run `netba studio init demo --template minimal`. In that directory run `netba studio dev --base / --manifest`. Open **应用** in the workbench, choose a template, select **生成并审阅**, inspect the diff and confirm. Use the default `pages` and `layouts` roots. An unrelated homepage stops creation. After first review, `src/application.json` contains public settings and generated file digests. Hand edits to generated files are preserved and reported. Check callers manually. Save open edits first. Application changes are reviewed as one staged build without opening a tab per file. Removing a route or unpublishing an article proposes deletion only for obsolete, unchanged outputs. Incoming static references, active drafts and edits to obsolete files block deletion. Move hand edits to an owned page before trying again. Copies rebase relative references inside the copied tree. Check computed links, server rewrites and application settings after manual file changes.
 
 * **企业官网** uses a shared header, native card slots, contact form and news. Supply the form POST handler. **内容网站** adds pagination, topics, tags and client search. Change the example origin before publishing. Edit `src/content/*.md` and regenerate in Studio. Use flat `---` front matter with `title`, `slug`, ISO `date`, `description`, `category` and comma-separated `tags`. Headings, paragraphs, unordered lists, bold, code and HTTPS links are supported. Raw HTML is text. A plain CLI build consumes reviewed HTML.
 * **进销存管理系统** links existing OpenAPI resources with slugs `products`, `categories` and `suppliers`. Generate them first in the API wizard. Only unchanged standalone wrappers qualify for automatic integration. Review `scripts/data-contracts.ts`. An unchanged order draft uses a stable `requestId`. The backend must deduplicate it, check stock and prices, authorize each operation and commit all lines atomically. After an uncertain write, reload in the same tab and query the receipt or retry the original snapshot. Bulk deletion can continue undispatched rows or retry definite rejections. Network failures, ambiguous receipts and interrupted in-flight writes require manual reconciliation.
 * **登录与权限** is optional. The backend handles form POST login, GET session returning `{name, roles}`, POST logout, cookies, CSRF and access enforcement. A 401 redirects to login. Role filters only control presentation. Custom adapters must report session expiry. Protect private files on the server.
 * **路由与布局** defines relative child paths, layout fragments, static pages, one-parameter SSG values, lazy CSR views and SSR templates. The host implements rewrites, redirects, status codes and data adapters from `application.routes.json`. The native SSR manifest supplies the render plan. **组件版本** exports independent static HTML snippets with a three-part version and checks parameters and slots before joint review. Scripts and external dependencies require manual migration.
-* **构建与交付** publishes saved sources into `release-site` or `release-server` and runs a fresh deep check. Inspect analysis, warnings and ten local size records. For standalone builds add `feed.xml` and `sitemap.xml` or `application.routes.json` to `extra`. Run `netbastudio build` and `netbastudio check --deep` with matching flags, including `--manifest --base /` for SSR. Keep private settings outside `src`.
+* **构建与交付** publishes saved sources into `release-site` or `release-server` and runs a fresh deep check. Inspect analysis, warnings and ten local size records. For standalone builds add `feed.xml` and `sitemap.xml` or `application.routes.json` to `extra`. Run `netba studio build` and `netba studio check --deep` with matching flags, including `--manifest --base /` for SSR. Keep private settings outside `src`.
 
 ### Publishing changes
 
 Use the nested route preview to review expanded URLs and final filenames. A dynamic pattern which intersects another page is rejected. Shared layouts wrap their children in parent order. The public site map includes concrete routes, omitting redirects, parameter patterns and error pages. Generated public pages carry canonical metadata. Keep metadata in hand-written documents under your control. Configure extra navigation links as a label followed by a page filename, one per line. For protected static or SSR routes, enforce the roles in the server manifest before serving the document.
 
-Set `draft: true` in front matter to exclude an article. After the first generation with the current Studio, run `netbastudio content --json` to review changes and `netbastudio content --write` to regenerate the collection and build without opening the editor. The CLI reads top-level Markdown files in `src/content`. It checks source ownership and stages a build before replacing files. A body-only change can rebuild just one page in a running editor. A fresh CLI may compile all pages but skips writing identical files. Use Studio to regenerate the site shell or route settings. A plain `build` uses the last published HTML.
+Set `draft: true` in front matter to exclude an article. After the first generation with the current Studio, run `netba studio content --json` to review changes and `netba studio content --write` to regenerate the collection and build without opening the editor. The CLI reads top-level Markdown files in `src/content`. It checks source ownership and stages a build before replacing files. A body-only change can rebuild just one page in a running editor. A fresh CLI may compile all pages but skips writing identical files. Use Studio to regenerate the site shell or route settings. A plain `build` uses the last published HTML.
 
 Create a fragment under **组件版本**, specify the title parameter, slot and optional button label. Bind native clicks on an instance in the data panel. Export a version before editing. Select individual consumers to fork a version beside the original and redirect their parsed static links. Leave all unchecked to upgrade in place. Compare an earlier revision in the review dialog. Fast rollback requires an unchanged file. Use an exported version for longer retention.
 
@@ -119,9 +119,9 @@ The inventory project stores documents by account and page in IndexedDB. The pic
 
 In **文件 → 工程历史**, choose an operation to compare and undo its edits, moves and removals together. A prepared record is retained if generation is interrupted. Recovery checks current file hashes and dependencies, then stages the build and requires review. Completed records in `.netbaui/history` are limited to 40 operations and 64 MiB per project. Keep this private directory out of version control and deployments. Do not use it as a backup.
 
-For a byte-for-byte rebuild with the same tools and inputs, select **下载发布配置** after delivery. Save `netbaui.release.json` next to the existing project configuration and run `netbastudio publish --config netbaui.release.json`. The snapshot includes the delivery directory, path prefix, compression options and selected extra files. It excludes the local listener. Download it again after changing the build settings. Keep the configuration outside the deployed directory.
+For a byte-for-byte rebuild with the same tools and inputs, select **下载发布配置** after delivery. Save `netbaui.release.json` next to the existing project configuration and run `netba studio publish --config netbaui.release.json`. The snapshot includes the delivery directory, path prefix, compression options and selected extra files. It excludes the local listener. Download it again after changing the build settings. Keep the configuration outside the deployed directory.
 
-Run `netbastudio publish --json` at the project root to refresh a Studio content collection, check the expanded route table against page outputs, build and compare a fresh compilation with the published files. Inspect `changes`, `rebuilt` and `verified`. Ordinary projects without an application model use build and deep verification. Regenerate changed application settings in Studio before publishing. Delivery from Studio refuses stale Markdown output. The command does not upload files.
+Run `netba studio publish --json` at the project root to refresh a Studio content collection, check the expanded route table against page outputs, build and compare a fresh compilation with the published files. Inspect `changes`, `rebuilt` and `verified`. Ordinary projects without an application model use build and deep verification. Regenerate changed application settings in Studio before publishing. Delivery from Studio refuses stale Markdown output. The command does not upload files.
 
 #### Visual computations and event steps
 
@@ -147,7 +147,7 @@ Integer inputs are checked as exact decimals before conversion. Nested models su
 
 ## Manage local projects
 
-Run `netbastudio projects DIRECTORY` with an existing, trusted workspace directory. Open the printed **Netba Studio Projects** URL. The launcher lists immediate child directories containing `netbaui.config.json`. Names start with a letter or digit and contain only letters, digits, `-` and `_` (128 UTF-8 bytes maximum). Symbolic links are excluded. **创建项目** uses `init` and requires a new directory. **启动** starts the same development tools as `dev --reload`. Each editor opens in a separate tab. Save important drafts before stopping the project. Refreshing the manager leaves those tabs running.
+Run `netba studio projects DIRECTORY` with an existing, trusted workspace directory. Open the printed **Netba Studio Projects** URL. The launcher lists immediate child directories containing `netbaui.config.json`. Names start with a letter or digit and contain only letters, digits, `-` and `_` (128 UTF-8 bytes maximum). Symbolic links are excluded. **创建项目** uses `init` and requires a new directory. **启动** starts the same development tools as `dev --reload`. Each editor opens in a separate tab. Save important drafts before stopping the project. Refreshing the manager leaves those tabs running.
 
 Up to four projects can run at once. Source and output must stay inside their project. The launcher pins these directories and assigns independent loopback ports without editing configuration. Stop and reopen the project to change roots. Save before stopping. Ctrl+C ends all sessions. The manager has no project deletion or arbitrary directory browser. A normal `dev` session does not enable project management.
 
@@ -223,11 +223,11 @@ window.addEventListener('pagehide', event => {
 
 ### Preserve designs across API changes
 
-Keep source selection, page mappings and menu settings in `netbaui.openapi.json`. Commit `.netbaui/studio.json` with the designs. Studio and `netbastudio openapi` both read this state when synchronizing. Upgrade local and CI tools together before sharing new settings. The first sync of an existing project can update the shared `resource.js` helper.
+Keep source selection, page mappings and menu settings in `netbaui.openapi.json`. Commit `.netbaui/studio.json` with the designs. Studio and `netba studio openapi` both read this state when synchronizing. Upgrade local and CI tools together before sharing new settings. The first sync of an existing project can update the shared `resource.js` helper.
 
 - Operations match by ID, then method and path. Fields match by operation, location and name. Compatible labels, visibility, order, column widths, formats, placeholders, help, controls and button settings survive. Untouched labels follow the contract.
 - New fields follow existing ones. Hidden inputs that become required reappear. Incompatible formats or controls revert to the schema defaults with a diagnostic. Constraints, enum choices and request paths come from the updated document.
-- Renaming a field removes the old one and adds a new one. Review the design again if the operation kind or row binding changes. Method changes still require approval. Manual conflicts and stale reviews block writes. Run `netbastudio openapi --check --json` for manifest-managed pages after sync.
+- Renaming a field removes the old one and adds a new one. Review the design again if the operation kind or row binding changes. Method changes still require approval. Manual conflicts and stale reviews block writes. Run `netba studio openapi --check --json` for manifest-managed pages after sync.
 
 ## Dictionaries and related APIs
 
@@ -237,9 +237,9 @@ Try the [contacts contract](dictionary-example/contacts.yaml) and its [batch fil
 
 ```sh
 pnpm build
-./kit/netbastudio init my-directory --template shell
+netba studio init my-directory --template shell
 cp docs/dictionary-example/* my-directory/
-./kit/netbastudio dev --config my-directory/netbaui.config.json
+netba studio dev --config my-directory/netbaui.config.json
 ```
 
 1. In **批量生成 → 设计页面**, expand the `status` column and choose **从枚举创建**. Change the display names for `enabled` and `disabled`. Under **绑定字段**, check the other `status` fields. The UI shows labels while requests keep the original values.
@@ -268,9 +268,9 @@ Try two local contracts from the NetbaStudio checkout after installing its depen
 
 ```sh
 pnpm build
-./kit/netbastudio init my-console --template shell
+netba studio init my-console --template shell
 cp docs/openapi-example/* my-console/
-./kit/netbastudio dev --config my-console/netbaui.config.json
+netba studio dev --config my-console/netbaui.config.json
 ```
 
 1. Pick a source under **接口来源**. Select **读取接口** for one document or **读取全部** for all. Add, remove or reorder sources. Enter project-relative paths or direct HTTP(S) URLs. Set the request prefix per source. Use a local project copy of protected documents. Batch URLs cannot contain credentials, queries or fragments.
@@ -281,7 +281,7 @@ cp docs/openapi-example/* my-console/
 
 Repeat **查看变更** when the API changes. Only changed files are written. Manual conflicts and stale previews block the batch. Preview again if just a document changed. For external edits to project settings or the manifest, check your draft before choosing **重新载入**. Drafts survive tab switches within Studio. Refreshing the browser discards unsaved edits.
 
-Studio manages the default manifest and regular files inside the project. It rejects absolute paths, parent traversal, top-level hidden directories and symlinks. Use [`netbastudio openapi --batch`](openapi-cli.md) for other manifests or external files. Run `netbastudio openapi --check --json` in CI. The example contracts have no backend. Generated pages can send requests to configured services when opened.
+Studio manages the default manifest and regular files inside the project. It rejects absolute paths, parent traversal, top-level hidden directories and symlinks. Use [`netba studio openapi --batch`](openapi-cli.md) for other manifests or external files. Run `netba studio openapi --check --json` in CI. The example contracts have no backend. Generated pages can send requests to configured services when opened.
 
 ## Contract mapping
 
@@ -331,7 +331,7 @@ A project theme links into a recognized layout or a complete standalone home doc
 | `src/scripts/api.js`, `src/scripts/members.js` | Created only if absent. Extend the adapter and the page here |
 | `src/layouts/menu.html`, shared layout, preference script | Review optional menu and theme integration patches |
 
-The adapter exports `request({ operation, method, path, query, body, signal })`. Return the parsed response or null for no content. Thrown errors may include an `error.fields` map of field names to validation messages. The entry's `can(operation, row)` controls visibility and is checked again on submission. Enforce authorization on the server. Generated interactions use ordinary ES modules and require JavaScript. Stop the development server before running `netbastudio check` and `netbastudio build`.
+The adapter exports `request({ operation, method, path, query, body, signal })`. Return the parsed response or null for no content. Thrown errors may include an `error.fields` map of field names to validation messages. The entry's `can(operation, row)` controls visibility and is checked again on submission. Enforce authorization on the server. Generated interactions use ordinary ES modules and require JavaScript. Stop the development server before running `netba studio check` and `netba studio build`.
 
 ## Limits and safeguards
 

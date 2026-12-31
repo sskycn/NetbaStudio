@@ -18,9 +18,9 @@ const index=dir=>Object.fromEntries(readdirSync(dir,{recursive:true,withFileType
 }));
 let pairs=0;
 const run=(cli,cwd,argv,code=0)=>{
- const {stdout,stderr,status}=spawnSync(cli,argv,{cwd,env:{...process.env,PATH:''},encoding:'utf8',timeout:60000,maxBuffer:16*1024*1024});
+ const {stdout,stderr,status}=spawnSync(cli,cli===current ? ['studio',...argv] : argv,{cwd,env:{...process.env,PATH:''},encoding:'utf8',timeout:60000,maxBuffer:16*1024*1024});
  assert.equal(status,code,argv+' '+stderr+' '+stdout.slice(0,250));
- const norm=s=>s.replaceAll(cwd,'CWD').replaceAll(cli,'BIN');
+ const norm=s=>s.replaceAll('netba studio','netbastudio').replaceAll(cwd,'CWD').replaceAll(cli,'BIN');
  return {stdout:argv.includes('--json')?JSON.parse(norm(stdout)):norm(stdout),stderr:norm(stderr)};
 }
 try {
