@@ -308,3 +308,27 @@ test('marquee selection and library favorites survive a panel change',async({pag
   await expect(star).toHaveAttribute('aria-pressed','true');
   await star.click();
 }));
+
+test('workbench defers controls until the project tree and initial editor are ready',async({page})=>minimal(async studio=>{
+  let release;
+  const loading=new Promise(resolve=>{release=resolve;});
+  await page.route(studio+'work/tree',async route=>{
+    await loading;
+    await route.continue();
+  },{times:1});
+  try {
+    const tree=page.waitForRequest(studio+'work/tree');
+    await page.goto(studio+'workbench');
+    await tree;
+    await expect(page.locator('body')).toHaveAttribute('aria-busy','true');
+    expect(await page.locator('[data-mode=code]').evaluate(button=>{
+      button.focus();
+      return document.activeElement===button;
+    })).toBe(false);
+  } finally {
+    release();
+  }
+  await page.locator('[data-mode=code]').click();
+  await expect(page.locator('#code')).toBeVisible();
+  await expect(page.locator('#code')).toHaveValue(/Start/);
+}));

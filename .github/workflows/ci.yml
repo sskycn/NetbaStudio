@@ -56,6 +56,13 @@ jobs:
       - if: runner.os == 'Linux'
         run: pnpm benchmark
       - uses: actions/upload-artifact@v4
+        if: failure() && runner.os == 'Linux'
+        with:
+          name: browser-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
         with:
           name: NetbaStudio-${{ matrix.os }}
           path: artifacts/NetbaStudio-*.tar.gz*

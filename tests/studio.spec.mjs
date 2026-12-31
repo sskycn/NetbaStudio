@@ -660,6 +660,7 @@ test('slow project loading keeps Studio controls inert until the initial draft c
       const state=page.waitForRequest(studio+'state');
       await page.goto(studio,{waitUntil:'domcontentloaded'});
       await state;
+      await expect(page.locator('#browse-pages')).toBeDisabled();
       const main=page.locator('main');
       await expect(main).toHaveJSProperty('inert',true,{timeout:1500});
       await expect(main).toHaveAttribute('aria-busy','true');

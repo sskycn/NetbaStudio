@@ -552,6 +552,7 @@ function renderTheme() {
 }
 async function start() {
   project = await post('state');
+  $('browse-pages').disabled = false;
   $('edit-pages').disabled = false;
   $('edit-pages').onclick = async () => {
     const { openPages } = await import('./pages.js');
@@ -640,4 +641,4 @@ async function start() {
   if (location.hash==='#batch') $('batch-tab').click();
 }
 window.addEventListener('pagehide',event => { if (!event.persisted) { importing?.abort(); batch.stop(); destroyPreview(); } });
-start().catch(e => message(e.message,true));
+export const initialized=start().catch(e => message(e.message,true));

@@ -467,6 +467,7 @@ function cursor(){
 }
 code.onclick=code.onkeyup=cursor;
 function keyboard(e){
+  if(restoring)return;
   if(modal.open || e.isComposing || busy) return;
   const command=e.metaKey || e.ctrlKey;
   const key=e.key.toLowerCase();
@@ -896,7 +897,12 @@ async function start(){
   persist();
   if(project.error)fail({message:project.error,diagnostic:project.diagnostic});
 }
-start().catch(fail);
+// A module can still be loading when the browser paints the controls.
+// Restore the active tab and its drafts before accepting any edits.
+export const initialized=start().catch(fail).finally(()=>{
+  document.body.inert=false;
+  document.body.removeAttribute('aria-busy');
+});
 
 let multiple=false,debugData=false;
 $('application').onclick=async()=>{

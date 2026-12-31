@@ -6,3 +6,4 @@
 /kit/
 .DS_Store
 __pycache__/
+/.kit-*/
