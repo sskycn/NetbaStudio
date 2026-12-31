@@ -968,11 +968,10 @@ dependencies = [
 [[package]]
 name = "netbaui-compiler"
 version = "0.1.0"
-source = "git+https://github.com/sskycn/netbaui.git?rev=6e769735ed501847665e7777aefc0e3062d4f13d#6e769735ed501847665e7777aefc0e3062d4f13d"
+source = "git+https://github.com/sskycn/netbaui.git?rev=f163d5a7d7dd2c3be4d25e46409386072be66c0e#f163d5a7d7dd2c3be4d25e46409386072be66c0e"
 dependencies = [
  "base64",
  "ctrlc",
- "getrandom 0.4.4",
  "indexmap",
  "netbaui-encoding",
  "notify",
@@ -1011,7 +1010,7 @@ dependencies = [
 [[package]]
 name = "netbaui-encoding"
 version = "0.1.0"
-source = "git+https://github.com/sskycn/netbaui.git?rev=6e769735ed501847665e7777aefc0e3062d4f13d#6e769735ed501847665e7777aefc0e3062d4f13d"
+source = "git+https://github.com/sskycn/netbaui.git?rev=f163d5a7d7dd2c3be4d25e46409386072be66c0e#f163d5a7d7dd2c3be4d25e46409386072be66c0e"
 dependencies = [
  "brotli",
  "flate2",

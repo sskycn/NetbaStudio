@@ -69,7 +69,8 @@ device integration or new deployment service ships with this migration.
   publish. Without a companion dev is preview-only. Use dev --no-studio to
   explicitly avoid forwarding. The optional process launch is outside the SDK.
 * After `pnpm build`, run `node scripts/check-compat.mjs /absolute/path/to/old/netbaui-rs`
-  against the archived baseline. This compares generated source, metadata and
+  against the archived baseline. Append the absolute path of the new netbaui-rs
+  as a second argument to verify forwarding and compiler-only builds. This compares generated source, metadata and
   distribution bytes, checks a legacy draft, edits, previews and applies a review,
   then reopens history and rebuilds with the original executable. Only temporary
   copies are modified. Keep the baseline and a backup before switching versions.

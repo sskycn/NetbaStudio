@@ -127,10 +127,10 @@ impl Workspace {
         if self.managed(entry) {
             return Err("请在对应的托管编辑器中修改页面".into());
         }
-        let path = target(&self.root, &format!("{}/{entry}", self.src))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
+            let path = target(&self.root, &format!("{}/{entry}", self.src))?;
             if fs::metadata(&path).is_ok_and(|m| m.nlink() > 1) {
                 return Err("不支持编辑硬链接页面".into());
             }
