@@ -1,9 +1,16 @@
 import {createRegistry} from './extension.js';
 
-const modules = createRegistry();
-modules.register({id:'designer', activate:async () => (await import('./workbench.js')).initialized});
-modules.register({id:'tools', activate:async () => (await import('./studio.js')).initialized});
-window.addEventListener('pagehide', event => {
-  if (!event.persisted) modules.stop();
+const modules=createRegistry();
+modules.register({id:'designer',load:()=>import('./workbench.js')});
+modules.register({id:'tools',load:()=>import('./studio.js')});
+window.addEventListener('pagehide',event=>{
+  if(!event.persisted)modules.destroy();
 });
-await modules.start(document.querySelector('script[data-module]').dataset.module);
+try{
+  await modules.start(document.querySelector('script[data-module]').dataset.module);
+}catch(error){
+  const status=document.getElementById('status');
+  status.hidden=false;
+  status.textContent='启动失败，请重新打开项目 · '+error.message;
+  status.setAttribute('role','alert');
+}

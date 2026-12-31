@@ -14,7 +14,7 @@ function color(fragment,line){
   }
   fragment.append(line.slice(at));
 }
-export function editor(code,current,notice,tags,project){
+export function editor(code,current,notice,tags,project,signal){
   const numbers=document.getElementById('numbers'),highlight=document.getElementById('highlight');
   const fold=document.getElementById('fold');
   const projection=node('textarea','projection');
@@ -131,7 +131,9 @@ export function editor(code,current,notice,tags,project){
   projection.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();locate();}};
   refresh.reveal=reveal;
   code.onscroll=projection.onscroll=draw;
-  new ResizeObserver(draw).observe(code);
+  const observer=new ResizeObserver(draw);
+  observer.observe(code);
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
   code.parentNode.classList.add('colored');
   fold.onclick=()=>{
     if(ranges.length){reveal();code.focus();return;}
@@ -183,6 +185,6 @@ export function editor(code,current,notice,tags,project){
     code.setRangeText('></'+tag+'>',pos,pos);
     code.setSelectionRange(pos+1,pos+1);
     code.dispatchEvent(new Event('input'));
-  });
+  },{signal});
   return refresh;
 }

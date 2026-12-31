@@ -155,6 +155,40 @@ try{
     await page.close();
   },'minimal');
 
+  // Switching warm tabs must preserve the file list and avoid disk reads.
+  await workspace(async(studio,app,cwd)=>{
+    const page=await browser.newPage();
+    const cdp=await page.context().newCDPSession(page);
+    const files=240;
+    for(let i=0;i<files;i++)writeFileSync(join(cwd,'src','item-'+i+'.js'),'export const id='+i+';');
+    await page.goto(studio+'workbench');
+    await page.locator('[data-mode=code]').click();
+    await page.locator('[data-pane=files]').click();
+    for(const index of [0,1]){
+      await page.locator('#items [title="item-'+index+'.js"]').click();
+      await expect(page.locator('#tabs .current')).toHaveText('item-'+index+'.js');
+    }
+    let reads=0;
+    page.on('request',req=>{if(req.url().endsWith('/work/read'))reads++;});
+    const before=await retained(cdp);
+    const stats=await page.evaluate(()=>{
+      const buttons=[...document.querySelectorAll('#tabs .tab button:first-child')].slice(-2);
+      const row=document.querySelector('#items [title="item-0.js"]');
+      const elapsed=[];
+      for(let i=0;i<100;i++){
+        const start=performance.now();
+        buttons[i%2].click();
+        if(!row.isConnected || !buttons[i%2].closest('.current'))throw Error('Tab switch rebuilt the file list or lost focus');
+        elapsed.push(performance.now()-start);
+      }
+      return {switches:elapsed.length,p95:elapsed.sort((a,b)=>a-b)[94]};
+    });
+    const after=await retained(cdp);
+    console.log(JSON.stringify({files,reads,...stats,before,after}));
+    budget(before,after);
+    if(reads)throw Error('Switching open files repeated a disk read');
+    await page.close();
+  },'minimal');
   // Measure view updates in a real generated page, independently of the
   // editor. Search and sorting are local and must never refetch the ledger.
   await workspace(async(studio,app,cwd)=>{

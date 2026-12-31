@@ -2,7 +2,7 @@ import {tracks,resized,flexTrack} from './layout.js';
 import {node,action} from './controls.js';
 
 // Handles live above the scaled iframe, outside project layout and styles.
-export function handles(frame,commit,getModel,notice){
+export function handles(frame,commit,getModel,notice,signal){
   const surface=frame.parentNode;
   const grips=node('div','grips');
   surface.append(grips);
@@ -13,7 +13,7 @@ export function handles(frame,commit,getModel,notice){
     const r=el.getBoundingClientRect(),s=frame.getBoundingClientRect().width/frame.offsetWidth;
     Object.assign(grips.style,{left:r.left*s+'px',top:r.top*s+'px',width:r.width*s+'px',height:r.height*s+'px'});
   }
-  frame.contentWindow.addEventListener('scroll',position,true);
+  frame.contentWindow.addEventListener('scroll',position,{capture:true,signal});
   const watcher=new ResizeObserver(position);
   function attach(target,toolbar){
     gesture?.cancel();
@@ -127,6 +127,10 @@ export function handles(frame,commit,getModel,notice){
       };
     }
   }
+  signal.addEventListener('abort',()=>{
+    attach(null);
+    grips.remove();
+  },{once:true});
   attach.position=position;
   return attach;
 }

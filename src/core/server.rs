@@ -394,6 +394,44 @@ impl Studio {
                             "/workspace.js" => {
                                 ("text/javascript", include_bytes!("../../web/workspace.js"))
                             }
+                            "/asset-cache.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/asset-cache.js"),
+                            ),
+                            "/draft-versions.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/draft-versions.js"),
+                            ),
+                            "/project-browser.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/project-browser.js"),
+                            ),
+                            "/review-diff.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/review-diff.js"),
+                            ),
+                            "/runtime-preview.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/runtime-preview.js"),
+                            ),
+                            "/search.js" => {
+                                ("text/javascript", include_bytes!("../../web/search.js"))
+                            }
+                            "/tabs.js" => ("text/javascript", include_bytes!("../../web/tabs.js")),
+                            "/work-diagnostics.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/work-diagnostics.js"),
+                            ),
+                            "/workbench-ui.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/workbench-ui.js"),
+                            ),
+                            "/build.js" => {
+                                ("text/javascript", include_bytes!("../../web/build.js"))
+                            }
+                            "/file-list.js" => {
+                                ("text/javascript", include_bytes!("../../web/file-list.js"))
+                            }
                             "/core.js" => ("text/javascript", include_bytes!("../../web/core.js")),
                             "/extension.js" => {
                                 ("text/javascript", include_bytes!("../../web/extension.js"))

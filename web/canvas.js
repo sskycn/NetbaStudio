@@ -118,7 +118,7 @@ export function previewExample(frame,model){
   }
 }
 
-export function canvas({transfer,edit,select,openCode,notice,asset,keyboard,icon,extract,instance,bind}){
+export function canvas({signal,transfer,edit,select,openCode,notice,asset,keyboard,icon,extract,instance,bind}){
   const frame=$('canvas'), tree=$('tree'), view=$('inspect'), crumbs=$('crumbs');
   const doc=frame.contentDocument;
   const sheet=doc.createElement('link');
@@ -161,15 +161,17 @@ export function canvas({transfer,edit,select,openCode,notice,asset,keyboard,icon
   }
   const grips=handles(frame,props=>{
     if(selected && active && !preview)writeStyle(selected,model,raw,props,patch,notice);
-  },()=>model,notice);
+  },()=>model,notice,signal);
   const overflow=node('span','overflow');
   function measure(){
     const root=doc.documentElement,extra=root.scrollWidth-root.clientWidth;
     overflow.textContent=extra>1?'横向溢出 '+extra+'px':'';
     overflow.hidden=extra<2;
   }
-  new ResizeObserver(measure).observe(doc.body);
-  doc.addEventListener('load',measure,true);
+  const bodySize=new ResizeObserver(measure);
+  bodySize.observe(doc.body);
+  const listen=(type,fn,capture=false)=>doc.addEventListener(type,fn,{signal,capture});
+  listen('load',measure,true);
   function pick(n,scroll=false,extend=false,batch){
     const list=model?.selection || [];
     let group=batch || (n?[n]:[]);
@@ -236,7 +238,8 @@ export function canvas({transfer,edit,select,openCode,notice,asset,keyboard,icon
     tree.replaceChildren(content);
   }
   tree.onscroll=drawRows;
-  new ResizeObserver(()=>{if(rows.length>180){first=-1;drawRows();}}).observe(tree);
+  const treeSize=new ResizeObserver(()=>{if(rows.length>180){first=-1;drawRows();}});
+  treeSize.observe(tree);
   async function move(item,target,place){
     if(!item || !active || preview) return;
     if(item.font){
@@ -506,17 +509,17 @@ export function canvas({transfer,edit,select,openCode,notice,asset,keyboard,icon
     if(drop) move(drag,drop.target,drop.place);
     end();
   }
-  document.addEventListener('dragend',end);
-  doc.addEventListener('dragend',end);
+  document.addEventListener('dragend',end,{signal});
+  listen('dragend',end);
   // Shift-drag selects complete, editable subtrees. Shift-click still toggles.
   let marquee,skipClick=false;
-  doc.addEventListener('pointerdown',e=>{
+  listen('pointerdown',e=>{
     skipClick=false;
     if(!active || preview || editing || !e.shiftKey || e.button!==0 || marquee)return;
     const box=doc.createElement('div'),controller=new AbortController(),{signal}=controller;
     const x=e.clientX,y=e.clientY,initial=model;
     box.style.cssText='position:fixed;pointer-events:none;z-index:2147483647;border:1px solid #315fe6;background:#315fe61a';
-    marquee=true;
+    marquee=finish;
     function finish(){
       controller.abort();
       box.remove();
@@ -554,21 +557,21 @@ export function canvas({transfer,edit,select,openCode,notice,asset,keyboard,icon
     doc.defaultView.addEventListener('blur',finish,{signal});
     if(e.target.hasPointerCapture?.(e.pointerId)===false)e.target.setPointerCapture(e.pointerId);
   });
-  doc.addEventListener('dragstart',e=>{if(marquee)return e.preventDefault();const n=find(e.target);if(n)startDrag(n,e);else e.preventDefault();});
-  doc.addEventListener('dragover',e=>{const n=find(e.target);over(e,n,n?.el || doc.body);});
-  doc.addEventListener('drop',perform);
-  doc.addEventListener('submit',e=>e.preventDefault());
-  doc.addEventListener('click',e=>{
+  listen('dragstart',e=>{if(marquee)return e.preventDefault();const n=find(e.target);if(n)startDrag(n,e);else e.preventDefault();});
+  listen('dragover',e=>{const n=find(e.target);over(e,n,n?.el || doc.body);});
+  listen('drop',perform);
+  listen('submit',e=>e.preventDefault());
+  listen('click',e=>{
     if(skipClick){skipClick=false;e.preventDefault();return;}
     if(!preview && !editing){e.preventDefault();pick(find(e.target),false,e.shiftKey || e.ctrlKey || e.metaKey);}
   },true);
-  doc.addEventListener('mouseover',e=>{
+  listen('mouseover',e=>{
     hover?.el.removeAttribute('data-hover');
     hover=find(e.target);
     if(!preview) hover?.el.setAttribute('data-hover','');
   });
-  doc.addEventListener('mouseleave',()=>hover?.el.removeAttribute('data-hover'));
-  doc.addEventListener('dblclick',e=>{
+  listen('mouseleave',()=>hover?.el.removeAttribute('data-hover'));
+  listen('dblclick',e=>{
     const n=find(e.target);
     if(preview || !active || !n?.text || editing || model.blocked) return;
     e.preventDefault();
@@ -578,8 +581,8 @@ export function canvas({transfer,edit,select,openCode,notice,asset,keyboard,icon
     n.el.focus();
     doc.getSelection().selectAllChildren(n.el);
   });
-  doc.addEventListener('focusout',e=>{if(editing?.el===e.target) finish();});
-  doc.addEventListener('keydown',e=>{
+  listen('focusout',e=>{if(editing?.el===e.target) finish();});
+  listen('keydown',e=>{
     if(editing){
       if(e.key==='Enter' || e.key==='Escape'){e.preventDefault();finish(e.key==='Escape');}
       return;
@@ -715,6 +718,19 @@ export function canvas({transfer,edit,select,openCode,notice,asset,keyboard,icon
     }else pick(target);
     doc.documentElement.scrollTop=scroll;
   }
+  signal.addEventListener('abort',()=>{
+    active=false;
+    if(marquee)marquee();
+    end();
+    bodySize.disconnect();
+    treeSize.disconnect();
+    sheet.remove();
+    rules.remove();
+    for(const style of sheets)style.remove();
+    doc.body.replaceChildren();
+    tree.replaceChildren();
+    view.replaceChildren();
+  },{once:true});
   return {show,insert,command,draggable,style,finish,invalidate(){active=false;view.inert=true;for(const f of view.querySelectorAll('input,textarea,select'))f.disabled=true;},locate(pos){
     if(active) pick(nodes().reverse().find(n=>n.start<=pos && pos<n.end),true);
   }};
