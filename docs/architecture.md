@@ -91,6 +91,8 @@ Starting the same ID during teardown waits for that generation, including when
 it was destroyed and registered again. Listen for abort in any work that
 would otherwise wait indefinitely. Never await your own stop from a handler.
 
+UI Designer cancels draft queries on stop. Pending journal writes stay in order and the module waits for them before closing the store.
+
 | Context API | Contract |
 | --- | --- |
 | `signal`, `own(cleanup)` | Attach cancellable listeners and register cleanup in reverse order. A late activation contributes its returned disposer to the same teardown. |

@@ -541,7 +541,7 @@ export async function activate(context){
       if(restoring)return;
       drawTabs(false);
       if(saved)refresh(true);
-    });
+    },signal);
     if(signal.aborted){await drafts.close();return;}
     saved=drafts.saved ?? saved;
     if(narrow())layout.hideleft=layout.hideright=true;

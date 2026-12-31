@@ -343,3 +343,39 @@ test('a companion module can use the live designer and survive its awaited resta
     await expect(page.locator('#save')).toBeEnabled();
   },'minimal');
 });
+
+test('stopping a designer cancels a held draft query and drains the queued edit',async({page})=>{
+  await workspace(async studio=>{
+    await bench(page,studio);
+    await page.locator('[data-mode=code]').click();
+    const result=await page.evaluate(async()=>{
+      const {modules}=await import('./core.js');
+      const original=window.fetch,held=Promise.withResolvers(),resume=Promise.withResolvers();
+      const writes=[];
+      window.fetch=async(url,options)=>{
+        if(url==='/work/drafts'){
+          if(options.body==='{}'){
+            held.resolve(options.signal);
+            await resume.promise;
+          }else if(JSON.parse(options.body).changes)writes.push(JSON.parse(options.body).changes[0].text);
+        }
+        return original(url,options);
+      };
+      try{
+        const refreshing=modules.service('designer.workspace').refresh(true);
+        const signal=await held.promise;
+        const code=document.getElementById('code');
+        code.value+='<!-- queued edit -->';
+        code.dispatchEvent(new Event('input'));
+        const stopping=modules.stop('designer');
+        const cancelled=signal?.aborted===true;
+        resume.resolve();
+        await Promise.all([refreshing,stopping]);
+        return {cancelled,flushed:writes.length===1 && writes[0]===code.value};
+      }finally{
+        window.fetch=original;
+      }
+    });
+    expect(result).toEqual({cancelled:true,flushed:true});
+  },'minimal');
+});

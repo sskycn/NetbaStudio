@@ -38,6 +38,9 @@ host owns confirmations, tabs, browser storage and the editor HTTP listener.
   preview. Check `preview_port()`, retain `sender()`, consume `run` events and
   send `Message::Stop` from the host. Studio uses `Development<T>::open`
   to provide an editor request type. Keep signal handlers in the host.
+  After watch or dev, run a production `build` before `check --deep`.
+  Development assets can have different names. A missing production file
+  can trigger `NB2001` when checking a development build.
 * Exit 0 means success, 1 means a failure and 2 means changes pending in
   check mode. Keep the original SDK issue codes, NB5002 for argument errors,
   NB8001 for editor fallback and NB8002 for OpenAPI fallback. OpenAPI uses

@@ -2,16 +2,24 @@ import {post} from './controls.js';
 
 // Browser storage remains independently useful when the project is read-only.
 // Only identities and revision numbers cross the notification channel.
-export async function sessions(project,browser,notify,onChange){
+export async function sessions(project,browser,notify,onChange,owner){
+  const reads=new AbortController();
+  const signal=owner?AbortSignal.any([owner,reads.signal]):reads.signal;
   const session=crypto.randomUUID().replaceAll('-','');
   const channel=typeof BroadcastChannel==='function'?new BroadcastChannel(project):null;
   const parents=new Map(),last=new Map(),ack=new Map();
   let warned=false,pendingWrite,closed=false;
   let index={records:[],revision:0},queue=Promise.resolve(),retry=false,failed=false;
   const heads=()=>index.records.filter(v=>v.active);
-  const read=async v=>({...v,...await post('work/drafts',{version:v.version,key:v.key})});
+  // Reads expire with the designer. Queued writes must still reach the
+  // journal before close() releases the store and permits another session.
+  function query(body={}){
+    signal.throwIfAborted();
+    return post('work/drafts',body,signal);
+  }
+  const read=async v=>({...v,...await query({version:v.version,key:v.key})});
   function failure(e){
-    if(closed)return;
+    if(closed || signal.aborted)return;
     if(!failed)notify('项目草稿存储失败 · '+e.message+'。请保存或备份当前修改。','error');
     failed=true;
   }
@@ -31,9 +39,10 @@ export async function sessions(project,browser,notify,onChange){
   }
   const saved=browser?.saved || {items:[]};
   try{
-    accept(await post('work/drafts'));
+    accept(await query());
     const seen=new Set();
     for(const v of heads()){
+      if(signal.aborted)break;
       if(seen.has(v.entry))continue;
       const existing=saved.items.find(t=>t.entry===v.entry);
       if(existing?.text!=null && existing.time>v.time+1)continue;
@@ -41,8 +50,10 @@ export async function sessions(project,browser,notify,onChange){
       try{
         let item;
         try{item=await read(v);}catch(e){
+          if(signal.aborted)break;
           failure(e);
           for(const previous of index.records){
+            if(signal.aborted)break;
             if(previous.entry!==v.entry || previous.version>=v.version || previous.active)continue;
             try{item=await read(previous);break;}catch{}
           }
@@ -57,10 +68,10 @@ export async function sessions(project,browser,notify,onChange){
     }
   }catch(e){failure(e);}
   function sync(){
-    if(closed)return Promise.resolve({ok:false});
+    if(closed || signal.aborted)return Promise.resolve({ok:false});
     pendingWrite=null;
     queue=queue.then(async()=>{
-      try{accept(await post('work/drafts'));return {ok:true,stamp:index.stamp};}
+      try{accept(await query());return {ok:true,stamp:index.stamp};}
       catch(e){failure(e);return {ok:false};}
     });
     return queue;
@@ -175,6 +186,7 @@ export async function sessions(project,browser,notify,onChange){
     close(){
       if(!closed){
         closed=true;
+        reads.abort();
         channel?.close();
         queue=queue.finally(()=>browser?.close());
       }
