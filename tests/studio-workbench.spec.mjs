@@ -9,7 +9,7 @@ test.use({javaScriptEnabled:true});
 test('a blank page becomes a responsive, standalone home through the workbench',async ({page,request})=>{
   await workspace(async (studio,app,cwd)=>{
     const errors=[];
-    page.on('pageerror',e=>{errors.push(e.message);console.log(e);});
+    page.context().on('weberror',event=>errors.push(event.error().message));
     page.setDefaultTimeout(6000);
     await page.goto(studio+'workbench');
     const frame=page.frameLocator('#canvas');
@@ -68,12 +68,22 @@ test('a blank page becomes a responsive, standalone home through the workbench',
     await page.locator('#build').click();
     await expect(page.locator('#log > div.build')).toHaveCount(2);
     expect((await request.get(app+'home.html')).ok()).toBe(true);
-    await page.goto(app+'home.html');
-    await expect(page.locator('h1')).toHaveText('Explore the hills');
-    await expect(page.locator('article')).toHaveCount(3);
-    await expect(page.locator('script')).toHaveCount(0);
-    await page.setViewportSize({width:390,height:844});
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // Run the saved page through the actual new-tab link. Navigating the
+    // editor itself can interrupt a draft refresh on its separate origin.
+    const live=page.locator('#live');
+    await expect(live).toHaveAttribute('href',app+'home.html');
+    const [preview]=await Promise.all([page.context().waitForEvent('page'),live.click()]);
+    try {
+      await expect(preview).toHaveURL(app+'home.html');
+      await expect(preview.locator('h1')).toHaveText('Explore the hills');
+      await expect(preview.locator('article')).toHaveCount(3);
+      await expect(preview.locator('script')).toHaveCount(0);
+      await preview.setViewportSize({width:390,height:844});
+      expect(await preview.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await expect(page.locator('#dirty')).toHaveText('已保存');
+    } finally {
+      await preview.close();
+    }
     expect(errors).toEqual([]);
   },'minimal');
 });
