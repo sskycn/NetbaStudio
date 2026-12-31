@@ -1,3 +1,4 @@
+import {writeFailure} from './publication.js';
 import { action, check, choose, labelled, node, post } from './controls.js';
 import { designPage, designHistory } from './designer.js';
 import { createBatch } from './batch.js';
@@ -476,7 +477,11 @@ async function review(configOnly = false, documentDraft = null, source = null) {
     }
   }
 }
+let applying=false;
 async function apply() {
+  if(applying || !plan || $('apply').disabled)return;
+  applying=true;
+  let phase='review';
   $('apply').disabled = true;
   $('summary').textContent = plan.pages ? '正在复核接口文档与项目文件…' : '正在写入并构建项目…';
   $('confirm-batch').disabled=true;
@@ -485,7 +490,9 @@ async function apply() {
   try {
     const previous = project.pages[editingSlug];
     const cleanPage = previous && JSON.stringify(previous) === JSON.stringify(selectedPage());
+    phase='applying';
     await post('apply',{ id:plan.id, confirmed:$('confirm-batch').checked });
+    phase='committed';
     const updated = await post('state');
     project = updated;
     loadPages();
@@ -536,9 +543,11 @@ async function apply() {
   } catch (err) {
     plan=null;
     $('confirm-behavior').hidden=true;
-    $('summary').textContent = err.message;
+    $('summary').textContent = writeFailure(err,phase);
   }
   finally {
+    plan=null;
+    applying=false;
     $('diff').oncancel = null;
     $('confirm-batch').disabled=false;
     for (const b of document.querySelectorAll('.close')) b.disabled = false;

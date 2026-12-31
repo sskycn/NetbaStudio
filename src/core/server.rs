@@ -387,6 +387,13 @@ impl Studio {
                             "/example.json" => {
                                 ("application/json", include_bytes!("../../web/example.json"))
                             }
+                            "/publication.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/publication.js"),
+                            ),
+                            "/workspace.js" => {
+                                ("text/javascript", include_bytes!("../../web/workspace.js"))
+                            }
                             "/core.js" => ("text/javascript", include_bytes!("../../web/core.js")),
                             "/extension.js" => {
                                 ("text/javascript", include_bytes!("../../web/extension.js"))
@@ -549,7 +556,8 @@ impl Studio {
     }
 
     pub fn handle(&mut self, call: Call, project: &mut Project, preview: &Preview) {
-        let result = store::Workspace::open(&self.options).and_then(|workspace| {
+        let options = self.options.clone();
+        let result = store::Workspace::open(&options).and_then(|workspace| {
             let mut publish = |request| {
                 let start = std::time::Instant::now();
                 let report = project.build(request).map_err(|e| e.to_string())?;
@@ -588,6 +596,9 @@ impl Studio {
                 .open(lock_path)
                 .map_err(|e| e.to_string())?;
             lock.lock().map_err(|e| e.to_string())?;
+            // Another process may have published a new configuration or
+            // ownership map while this request was waiting for the lock.
+            let workspace = store::Workspace::open(&options)?;
             let _draft_guard = review
                 .plan
                 .draft_stamp
@@ -602,6 +613,13 @@ impl Studio {
                 }
             }
             let changes = &review.plan.changes;
+            // Return the exact committed baselines. Reading the files after
+            // publication can fail or observe another process's later edits.
+            let written: std::collections::BTreeMap<_, _> = changes
+                .iter()
+                .filter(|change| change.kind != "remove")
+                .map(|change| (change.file.clone(), store::hash(&change.after)))
+                .collect();
             let request =
                 if review.plan.folders.is_empty() && changes.iter().all(|c| c.kind == "patch") {
                     let paths = changes.iter().map(|c| workspace.root.join(&c.file));
@@ -614,6 +632,7 @@ impl Studio {
                 result = publish(request)?;
                 Ok(())
             })?;
+            result["written"] = json!(written);
             Ok(result)
         });
         let _ = call.reply.send(result);

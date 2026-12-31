@@ -117,7 +117,7 @@ export async function draftStore(project,onError){
       };
     });
   }
-  return {saved,write,history,prune};
+  return {saved,write,history,prune,close:()=>db.close()};
 }
 
 // Store only the changed UTF-16 slice. A shared command is reversible only

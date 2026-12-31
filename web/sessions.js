@@ -6,7 +6,7 @@ export async function sessions(project,browser,notify,onChange){
   const session=crypto.randomUUID().replaceAll('-','');
   const channel=typeof BroadcastChannel==='function'?new BroadcastChannel(project):null;
   const parents=new Map(),last=new Map(),ack=new Map();
-  let warned=false,pendingWrite;
+  let warned=false,pendingWrite,closed=false;
   let index={records:[],revision:0},queue=Promise.resolve(),retry=false,failed=false;
   const heads=()=>index.records.filter(v=>v.active);
   const read=async v=>({...v,...await post('work/drafts',{version:v.version,key:v.key})});
@@ -63,10 +63,10 @@ export async function sessions(project,browser,notify,onChange){
     return queue;
   }
   if(channel)channel.onmessage=async({data})=>{
-    if(data.session===session)return;
+    if(closed || !data || data.session===session)return;
     if(data.saved || data.revision>index.revision){
       await sync();
-      onChange(data.saved);
+      if(!closed)onChange(data.saved);
     }
   };
   function write(tabs,active){
@@ -112,8 +112,8 @@ export async function sessions(project,browser,notify,onChange){
         if(record)parents.set(entry,record.version);
         else parents.delete(entry);
       }
-      channel?.postMessage({session,revision:index.revision});
-      onChange(false);
+      if(!closed)channel?.postMessage({session,revision:index.revision});
+      if(!closed)onChange(false);
       return {ok:true,stamp:index.stamp};
     }catch(e){
       // A lost response may hide a successful write. Remember both the
@@ -146,7 +146,7 @@ export async function sessions(project,browser,notify,onChange){
     queue=queue.then(async()=>{
       try{
         accept(await post('work/drafts',{session,prune:entry,stamp}));
-        channel?.postMessage({session,revision:index.revision});
+        if(!closed)channel?.postMessage({session,revision:index.revision});
         await browser?.prune(entry);
         return true;
       }catch(e){failure(e);return false;}
@@ -163,6 +163,7 @@ export async function sessions(project,browser,notify,onChange){
       if(!ack.has(v.entry))ack.set(v.entry,new Set());
       ack.get(v.entry).add(v.version);
     },
-    published(){channel?.postMessage({session,saved:true});}
+    published(){if(!closed)channel?.postMessage({session,saved:true});},
+    close(){closed=true;channel?.close();browser?.close();}
   };
 }

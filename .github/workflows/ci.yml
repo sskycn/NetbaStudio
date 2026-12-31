@@ -46,9 +46,13 @@ jobs:
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo test --release --locked
       - run: pnpm build
-      - if: runner.os != 'Windows'
-        run: pnpm test
+      - run: pnpm test
       - run: pnpm pack:studio
+      - if: runner.os != 'Linux'
+        run: pnpm exec playwright install chromium
+      - if: runner.os != 'Linux'
+        name: Browser smoke and concurrency
+        run: pnpm test:browser tests/concurrency.spec.mjs tests/studio-workbench.spec.mjs tests/distribution.spec.mjs --project chromium --workers 2
       - if: runner.os == 'Linux'
         run: pnpm exec playwright install --with-deps chromium firefox webkit
       - if: runner.os == 'Linux'
@@ -56,9 +60,9 @@ jobs:
       - if: runner.os == 'Linux'
         run: pnpm benchmark
       - uses: actions/upload-artifact@v4
-        if: failure() && runner.os == 'Linux'
+        if: failure()
         with:
-          name: browser-failures
+          name: browser-failures-${{ matrix.os }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 5

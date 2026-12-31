@@ -1,3 +1,5 @@
+import {fileNavigation,workspaceRefresh,conflictStatus} from './workspace.js';
+import {publishTabs,writeFailure} from './publication.js';
 import {action, node, labelled, choose, post} from './controls.js';
 import {encoder,decoder,normalize,rawOffset,typed,splice,escape} from './ranges.js';
 import {indexStyles} from './styles.js';
@@ -55,7 +57,7 @@ const changed=()=>[...tabs.values()].filter(dirty);
 const narrow=()=>innerWidth<=850;
 let project,tree,current,documentTab,storageKey,mode='design',pane='library',selectedFile;
 let layout={width:1280,height:800,zoom:'0',left:244,right:272,edges:false};
-let busy=false,refreshing=false,version=0,scanTimer,draftTimer,drafts;
+let busy=false,version=0,scanTimer,draftTimer,drafts;
 let restoring=true,paint,loading;
 function paintSource(){
   if(code.hidden)return;
@@ -195,6 +197,7 @@ async function asset(url,kind){
     if(!assets.has(entry)){
       const next=reading.then(()=>post('work/read',{entry}));
       assets.set(entry,next);
+      next.catch(()=>{if(assets.get(entry)===next)assets.delete(entry);});
       reading=next.catch(()=>{});
     }
     const data=await assets.get(entry);
@@ -391,6 +394,7 @@ function drawTabs(schedule=true){
   if(schedule && !draftTimer && !restoring)draftTimer=setTimeout(persist,120);
 }
 function activate(t){
+  navigation.cancel();
   if(current && current!==t) current.parsed=null;
   current=t;
   if(!t) documentTab=null;
@@ -409,6 +413,7 @@ function activate(t){
   else if(t) notice(tree ? project.src+'/'+t.entry:'');
 }
 function createTab(entry,data,recovered){
+  if(tabs.has(entry))throw Error('文件已打开，请重新核对');
   if(tabs.size>=48) throw new Error('请先关闭部分标签页');
   const t={entry,past:[],future:[],base:data?.text ?? '',text:data?.text ?? '',digest:data?.digest ?? null,managed:!!data?.managed};
   if(recovered?.text!=null){
@@ -423,15 +428,18 @@ function createTab(entry,data,recovered){
   editsHistory.reopened(entry);
   return t;
 }
-async function openFile(entry){
-  try{
-    const data=tabs.has(entry)?null:await post('work/read',{entry});
-    activate(tabs.get(entry) || createTab(entry,data));
-    if(narrow())updateLayout({hideleft:true});
-  }catch(e){fail(e);}
-}
+const navigation=fileNavigation(tabs,entry=>post('work/read',{entry}),(entry,data)=>{
+  const tab=tabs.get(entry) || createTab(entry,data);
+  activate(tab);
+  if(narrow())updateLayout({hideleft:true});
+  return tab;
+},fail);
+const openFile=navigation.open;
 async function closeTab(t){
-  if(dirty(t) && !await ask('放弃未保存的更改？',[node('p','',t.entry)],'放弃草稿')) return;
+  if(busy)return;
+  const before=t.text;
+  if(dirty(t) && !await ask('放弃未保存的更改？',[node('p','',t.entry)],'放弃草稿'))return;
+  if(busy || tabs.get(t.entry)!==t || t.text!==before)return;
   editsHistory.forget(t);
   tabs.delete(t.entry);
   if(t===documentTab)documentTab=null;
@@ -686,27 +694,36 @@ async function resolveConflict(t,peer){
   activate(t);
   persist();
 }
-async function refresh(redraw=false){
-  if(restoring || refreshing || busy || modal.open || !tree) return;
-  refreshing=true;
-  try{
-    const watched=[...tabs.keys()];
-    const updated=await post('work/tree',{watch:watched});
-    if(busy || restoring || watched.some(entry=>!tabs.has(entry)))return;
-    tree=updated;
+async function snapshot(watch){
+  const tree=await post('work/tree',{watch});
+  const project=await post('state');
+  return {tree,project};
+}
+const refreshes=workspaceRefresh({
+  tabs,blocked:()=>restoring || busy || modal.open || !tree,fail,
+  async load(watch){
+    const next=await snapshot(watch);
+    next.synced=(await drafts.sync()).ok;
+    return next;
+  },
+  commit(next,redraw){
+    tree=next.tree;
+    project=next.project;
+    navigation.invalidate();
     assets.clear();
-    for(const t of tabs.values()){
-      if(!watched.includes(t.entry))continue;
-      const f=tree.files.find(f=>f.entry===t.entry);
-      const conflict=(f?.digest ?? null)!==t.digest || !!f?.managed!==!!t.managed;
-      if(conflict && !t.conflict) notice('检测到外部更改 · '+t.entry,'warning');
-      t.conflict=conflict;
-    }
-    project=await post('state');
-    await drafts.sync();
-    drawTabs();
+    conflictStatus(tree,tabs,notice);
+    drawTabs(false);
+    updateLive();
     if(redraw){explorer();scan();}
-  }catch(e){fail(e);}finally{refreshing=false;}
+  }
+});
+const refresh=refreshes.request;
+modal.addEventListener('close',refreshes.resume);
+function setBusy(value){
+  busy=value;
+  if(value)refreshes.invalidate();
+  $('build').disabled=value;
+  drawTabs(false);
 }
 $('refresh').onclick=()=>refresh(true);
 window.addEventListener('focus',()=>{if(!document.hasFocus() || document.activeElement===$('canvas'))return; refresh();});
@@ -727,9 +744,13 @@ async function review(operation,proposal){
   const conflict=pending.find(t=>t.conflict);
   if(conflict){activate(conflict);return resolveConflict(conflict);}
   const edits=proposal?proposal.files.map(({entry,file,text})=>({entry,digest:file?.digest ?? null,text})):pending.map(({entry,digest,text})=>({entry,digest,text}));
-  const unchanged=()=>proposal?!changed().length:pending.length===changed().length && edits.every(e=>tabs.get(e.entry)?.text===e.text);
-  busy=true;
-  drawTabs();
+  const submitted=new Map(pending.map(t=>[t.entry,t]));
+  const unchanged=()=>proposal?!changed().length:pending.length===changed().length && edits.every(e=>{
+    const t=tabs.get(e.entry);
+    return t && submitted.get(e.entry)===t && !t.conflict && t.text===e.text && t.digest===e.digest;
+  });
+  let phase='review';
+  setBusy(true);
   try{
     const written=await persist();
     const sync=await drafts.sync();
@@ -756,57 +777,29 @@ async function review(operation,proposal){
     if(!assetOnly && !unchanged())throw new Error('草稿已改变，请重新审阅');
     if(!verified.ok || verified.stamp!==sync.stamp)throw new Error('未能确认相同草稿版本，请刷新后重新审阅');
     if(pending.some(t=>drafts.peer(t.entry)))throw new Error('其他窗口新增了草稿，请比较后再保存');
+    phase='applying';
     const result=await post('apply',{id:plan.id});
-    if(operation?.kind==='move'){
-      for(const [entry,t] of [...tabs]){
-        if(entry===operation.from || entry.startsWith(operation.from+'/')){
-          editsHistory.forget(t);
-          tabs.delete(entry);
-          t.entry=operation.to+entry.slice(operation.from.length);
-          tabs.set(t.entry,t);
-        }
-      }
-    }
-    if(proposal || ['remove','restore'].includes(operation?.kind)){
-      for(const c of plan.changes){
-        const t=tabs.get(c.file.slice(project.src.length+1));
-        if(c.kind==='remove' && t && !dirty(t)){editsHistory.forget(t);tabs.delete(t.entry);}
-      }
-      if(!tabs.has(current?.entry) || !tabs.has(documentTab?.entry))activate(tabs.get(current?.entry) || [...tabs.values()].at(-1));
-    }
-    if(proposal || ['remove','restore'].includes(operation?.kind) || operation?.kind==='move'){
-      for(const c of plan.changes){
-        const t=tabs.get(c.file.slice(project.src.length+1));
-        if(!t || dirty(t) || c.kind==='remove')continue;
-        const data=await post('work/read',{entry:t.entry});
-        if(data.text!==c.after || dirty(t)){t.conflict=true;continue;}
-        editsHistory.forget(t);
-        Object.assign(t,{text:data.text,base:data.text,digest:data.digest,past:[],future:[],parsed:null});
-        if(t===current){code.value=t.text;paintSource();}
-      }
-      editsHistory.update();
-    }
-    if(!proposal)for(const e of edits){
-      const t=tabs.get(e.entry);
-      if(!t)continue;
-      const saved=await post('work/read',{entry:e.entry});
-      if(saved.text!==e.text){t.conflict=true;continue;}
-      t.base=e.text;
-      t.digest=saved.digest;
-      t.conflict=false;
-    }
-    selectedFile=operation?.to || current?.entry;
-    await persist();
+    phase='committed';
+    navigation.invalidate();
     drafts.published();
     report(result);
-  }catch(e){fail(e);}finally{
-    busy=false;
-    drawTabs();
-    // A regular save publishes the already displayed buffers. Replacing
-    // their handles after the next click would cancel a drag in progress.
-    await refresh(!!operation || !!proposal);
-    if(!operation)explorer();
-    updateLive();
+    publishTabs({plan,result,operation,proposal,src:project.src,tabs,history:editsHistory,submitted});
+    if(current && !tabs.has(current.entry) || documentTab && !tabs.has(documentTab.entry)){
+      activate(tabs.get(current?.entry) || [...tabs.values()].at(-1));
+    }else if(current && (operation || proposal) && code.value!==normalize(current.text)){
+      code.value=current.text;
+      paintSource();
+    }
+    selectedFile=operation?.to || current?.entry;
+    if((await persist())?.ok===false)throw Error('草稿未同步，请保留当前窗口并备份');
+  }catch(e){
+    if(phase==='applying' && !e.rejected)for(const t of pending)t.conflict=true;
+    fail({message:writeFailure(e,phase),diagnostic:e.diagnostic});
+  }finally{
+    setBusy(false);
+    const synced=await refresh(!!operation || !!proposal || mode==='preview');
+    if(!synced && phase==='committed')notice('已写入项目，工作区同步失败。请刷新核对，不要重复提交。','error');
+    if(!operation && !proposal && pane!=='library')explorer();
   }
 }
 function historyLabel(record){
@@ -847,15 +840,26 @@ $('save').onclick=save;
 $('build').onclick=async()=>{
   if(busy)return;
   if(changed().length && !await ask('仅构建已保存的文件？',[node('p','','当前草稿不会写入。')],'继续构建'))return;
-  busy=true;
+  if(busy)return;
+  setBusy(true);
+  let built=false;
   try{
     $('output').hidden=false;
-    report(await post('work/build'));
-  }catch(e){fail(e);}finally{busy=false;await refresh();}
+    const result=await post('work/build');
+    built=true;
+    report(result);
+  }catch(e){fail(e);}finally{
+    setBusy(false);
+    const synced=await refresh(mode==='preview');
+    if(built && !synced)notice('构建已完成，工作区同步失败，请刷新','error');
+  }
 };
 async function start(){
-  project=await post('state');
-  tree=await post('work/tree');
+  for(let attempt=0;attempt<3;attempt++){
+    ({project,tree}=await snapshot([]));
+    if(tree.revision && project.revision===tree.revision)break;
+    if(attempt===2)throw Error('工作区版本持续变化，请重新打开');
+  }
   $('project').append(' · '+project.name);
   document.title=project.name+' · UI Designer · Netba Studio';
   storageKey='netba-drafts-'+tree.key;
@@ -883,8 +887,14 @@ async function start(){
     for(const item of saved.items){
       const file=tree.files.find(f=>f.entry===item.entry);
       if(!file && item.text==null) continue;
-      const data=file?await post('work/read',{entry:item.entry}).catch(()=>null):null;
-      createTab(item.entry,data,item);
+      let data;
+      if(file)try{data=await post('work/read',{entry:item.entry});}
+      catch(error){
+        fail(error);
+        if(item.text==null)continue;
+      }
+      const tab=createTab(item.entry,data,item);
+      if(file && !data)tab.conflict=true;
     }
     activate(tabs.get(saved.active) || [...tabs.values()].at(-1));
     if(changed().length)notice('已恢复 '+changed().length+' 份未保存草稿','build');
@@ -894,6 +904,7 @@ async function start(){
     else activate(null);
   }
   restoring=false;
+  refreshes.resume();
   persist();
   if(project.error)fail({message:project.error,diagnostic:project.diagnostic});
 }
@@ -1159,8 +1170,8 @@ async function mediaPanel(items,q){
 
 
 async function jump(entry,line,column=1,needle=''){
-  await openFile(entry);
-  if(current?.entry!==entry)return;
+  const target=await openFile(entry);
+  if(!target || current!==target)return;
   switchMode('code');
   const start=code.value.split('\n',line-1).reduce((sum,s)=>sum+s.length+1,0);
   const pos=needle?code.value.indexOf(needle,start):start+Math.max(0,column-1);

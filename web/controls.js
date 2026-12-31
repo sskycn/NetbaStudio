@@ -24,7 +24,7 @@ export async function post(path, payload = {}, signal, attempt = 0) {
     throw new Error(response.status === 413 ? (path.startsWith('source/') || path.startsWith('work/')) ? '源码请求过大，请缩小页面' : file || path.startsWith('batch/') ? '文档或批次超过 4 MiB' : '配置超过 1 MiB，请减少操作或列' : 'Studio 会话已结束，请重新打开开发地址');
   }
   const value = await response.json();
-  if (!response.ok) throw Object.assign(new Error(value.error),{diagnostic:value.diagnostic});
+  if (!response.ok) throw Object.assign(new Error(value.error),{diagnostic:value.diagnostic,rejected:true});
   return value;
 }
 
