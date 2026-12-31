@@ -6,7 +6,7 @@ import {assetCache} from './asset-cache.js';
 import {searchWorkspace} from './search.js';
 import {runDiagnostics} from './work-diagnostics.js';
 import {restoreVersion} from './draft-versions.js';
-import {fitPreview,renderPreview} from './runtime-preview.js';
+import {runtimePreview} from './runtime-preview.js';
 import {fileNavigation,workspaceRefresh,conflictStatus} from './workspace.js';
 import {publishTabs,writeFailure} from './publication.js';
 import {node, labelled, choose, post} from './controls.js';
@@ -39,7 +39,7 @@ export async function activate(context){
     loading??=import('./editor.js').then(({editor})=>{
       if(signal.aborted)return;
       paint=editor(code,()=>current,notice,['section','article','header','footer','button','input','label','form','aside','main','span','div','nav',...library.map(item=>item.key)],storageKey,signal);
-      paint();
+      if(current && !code.hidden)paint();
     }).catch(error=>{loading=null;fail(error);});
   }
   let errors=0,warnings=0;
@@ -99,7 +99,7 @@ export async function activate(context){
     if(box.hidden || !box.clientWidth) return;
     const padding=parseFloat(getComputedStyle(box).paddingLeft)*2;
     const scale=parseFloat(layout.zoom)/100 || Math.max(.1,Math.min(1,(box.clientWidth-padding)/layout.width));
-    if(mode==='preview')fitPreview(box.clientWidth-padding,layout,multiple);
+    if(mode==='preview')runtime.fit(box.clientWidth-padding,layout);
     $('dimensions').textContent=layout.width+' × '+layout.height;
     $('zoom').options[0].text='适应 '+Math.round(scale*100)+'%';
     $('surface').style.width=layout.width*scale+'px';
@@ -181,6 +181,8 @@ export async function activate(context){
     },
     notice,asset,keyboard,icon,extract,bind:dataEditor,instance:(n,cmd)=>component(n,cmd)
   });
+  const runtime=runtimePreview({documentTab:()=>documentTab,current:()=>current,mode:()=>mode,
+    tabs,activate:activateTab,jump,switchMode,dataEditor,notice,fail,signal});
   let pendingPreview,pendingScan;
   function scan(delay=0){
     if(signal.aborted)return;
@@ -194,7 +196,7 @@ export async function activate(context){
     if(mode==='preview' && t){
       art.show(null);
       pendingPreview=new AbortController();
-      renderPreview({t,signal:pendingPreview.signal,changed,debugData,multiple,tree,tabs,project,layout,fit,notice}).catch(e=>{if(id===version)fail(e);});
+      runtime.render({t,signal:pendingPreview.signal,changed,tree,project,layout,fit}).catch(e=>{if(id===version)fail(e);});
       return;
     }
     if(!t || mode==='code'){
@@ -242,8 +244,7 @@ export async function activate(context){
     // Enable page actions only once there is an actual target.
     $('data-center').disabled=!documentTab || current!==documentTab || current.managed || mode==='preview';
     $('data-debug').disabled=!documentTab;
-    $('debug-actions').hidden=mode!=='preview' || !debugData;
-    if(mode!=='preview'){debugData=false;multiple=false;$('devices-preview').classList.remove('active');}
+    runtime.modeChanged(mode);
     for(const b of document.querySelectorAll('[data-mode]')) b.classList.toggle('active',b.dataset.mode===mode);
     code.hidden=!current || !['split','code'].includes(mode);
     $('source-pane').hidden=$('fold').hidden=code.hidden;
@@ -251,7 +252,6 @@ export async function activate(context){
     $('stage').hidden=!!current && mode==='code';
     $('surface').hidden=!documentTab || mode==='preview';
     $('runtime').hidden=mode!=='preview';
-    if(mode!=='preview')$('runtime').replaceChildren();
     $('welcome').hidden=!!current;
     $('crumbs').hidden=mode==='code';
     updateLive();
@@ -276,7 +276,7 @@ export async function activate(context){
     notice('草稿存储失败，已保留最近成功版本。请审阅保存或备份源码。','error');
   }
   $('versions').onclick=()=>restoreVersion({active:()=>current,drafts,persist,ask,modify,notice,fail});
-  const renderTabs=tabStrip($('tabs'),tabs,activate,closeTab);
+  const renderTabs=tabStrip($('tabs'),tabs,activateTab,closeTab);
   function drawTabs(schedule=true){
     renderTabs(current);
     const count=changed().length;
@@ -289,7 +289,7 @@ export async function activate(context){
     if(!banner.hidden)banner.replaceChildren(peer?'另一个窗口有草稿 · '+peer.session.slice(0,6)+' · v'+peer.version:'文件已在外部修改，草稿已保留。',button('比较与合并',()=>resolveConflict(current,peer).catch(fail)));
     if(schedule && !draftTimer && !restoring)draftTimer=setTimeout(persist,120);
   }
-  function activate(t){
+  function activateTab(t){
     navigation.cancel();
     if(current && current!==t){art.finish();current.parsed=null;}
     current=t;
@@ -315,7 +315,7 @@ export async function activate(context){
   }
   const navigation=fileNavigation(tabs,entry=>post('work/read',{entry},signal),(entry,data)=>{
     const tab=tabs.get(entry) || createTab(entry,data);
-    activate(tab);
+    activateTab(tab);
     if(narrow())updateLayout({hideleft:true});
     return tab;
   },fail);
@@ -328,12 +328,12 @@ export async function activate(context){
     editsHistory.forget(t);
     tabs.delete(t.entry);
     if(t===documentTab)documentTab=null;
-    if(t===current || !documentTab) activate(t===current?[...tabs.values()].at(-1):current);
+    if(t===current || !documentTab) activateTab(t===current?[...tabs.values()].at(-1):current);
     else drawTabs();
     persist();
   }
   const editsHistory=changes($('undo'),$('redo'),tabs,()=>current,(typing,primary)=>{
-    if(!tabs.has(current?.entry) && primary)activate(primary);
+    if(!tabs.has(current?.entry) && primary)activateTab(primary);
     if(!typing)code.value=current.text;
     // Persist the first edit immediately. drawTabs schedules the trailing
     // snapshot for both canvas gestures and typing. Save and close flush it.
@@ -361,8 +361,9 @@ export async function activate(context){
   code.onclick=code.onkeyup=cursor;
   function keyboard(e){
     if(restoring)return;
-    if(modal.open || e.isComposing || busy) return;
     const command=e.metaKey || e.ctrlKey;
+    if(command && e.key.toLowerCase()==='s')e.preventDefault();
+    if(modal.open || e.isComposing || busy)return;
     const key=e.key.toLowerCase();
     const field=e.target.matches?.('input,select,textarea,[contenteditable]') && e.target!==code;
     if(command && e.shiftKey && key==='f'){e.preventDefault();$('find').click();return;}
@@ -488,7 +489,7 @@ export async function activate(context){
     return tree.files.find(f=>f.entry===selectedFile)?.dir?selectedFile+'/':(selectedFile?.slice(0,selectedFile.lastIndexOf('/')+1) || '');
   }
   async function newFile(page=false){
-    if(!tree)return;
+    if(!tree || busy)return;
     const path=field((page || pane!=='files'?tree.pages+'/':selectedDir())+'untitled.html');
     const template=choose('模板',{'blank':'空白页面','home':'响应式首页','empty':'空白文件'},'blank',()=>{});
     const ok=await ask('新建文件',[labelled('相对路径',path),labelled('模板',template),node('p','','相对于 '+project.src+'，支持 HTML、NBHTML、CSS、JS 和 TS。')],'新建');
@@ -500,7 +501,7 @@ export async function activate(context){
     const text=isPage(entry) && template.value!=='empty'?pageTemplate(template.value==='home'):'';
     const t=createTab(entry,null,{text,digest:null});
     if(isPage(entry))mode='design';
-    activate(t);
+    activateTab(t);
     if(isPage(entry)){pane='library';$('search').value='';explorer();}
   }
   $('new').onclick=()=>newFile();
@@ -544,7 +545,7 @@ export async function activate(context){
       modify(result());
     }else{
       editsHistory.forget(t);
-      if(ok==='reload' && !data){tabs.delete(t.entry);activate([...tabs.values()].at(-1));persist();return;}
+      if(ok==='reload' && !data){tabs.delete(t.entry);activateTab([...tabs.values()].at(-1));persist();return;}
       t.digest=data?.digest ?? null;
       t.base=data?.text ?? '';
       t.managed=!!data?.managed;
@@ -552,7 +553,7 @@ export async function activate(context){
       if(ok==='reload')t.text=t.base;
       else modify(result());
     }
-    activate(t);
+    activateTab(t);
     persist();
   }
   async function snapshot(watch){
@@ -564,7 +565,10 @@ export async function activate(context){
     tabs,blocked:()=>restoring || busy || modal.open || !tree,fail,
     async load(watch){
       const next=await snapshot(watch);
-      next.synced=(await drafts.sync()).ok;
+      // A failed draft acknowledgement is independent of source writes.
+      // Reconcile the newest snapshot, never resend the consumed review.
+      const stored=drafts.needsWrite()?await persist():null;
+      next.synced=(await drafts.sync()).ok && stored?.ok!==false;
       return next;
     },
     commit(next,redraw){
@@ -599,7 +603,7 @@ export async function activate(context){
     if(!proposal && !operation && !pending.length)return;
     if(proposal && pending.length)throw Error('请先保存其他草稿，再联合生成');
     const conflict=pending.find(t=>t.conflict);
-    if(conflict){activate(conflict);return resolveConflict(conflict);}
+    if(conflict){activateTab(conflict);return resolveConflict(conflict);}
     const edits=proposal?proposal.files.map(({entry,file,text})=>({entry,digest:file?.digest ?? null,text})):pending.map(({entry,digest,text})=>({entry,digest,text}));
     const submitted=new Map(pending.map(t=>[t.entry,t]));
     const unchanged=()=>proposal?!changed().length:pending.length===changed().length && edits.every(e=>{
@@ -614,7 +618,7 @@ export async function activate(context){
       if(!sync.ok)throw new Error('未能核实草稿版本，已阻止写入。请重试或导出草稿。');
       if(written?.ok===false)throw new Error('草稿未能同步，请导出备份或清理空间后重试');
       const shared=pending.find(t=>drafts.peer(t.entry));
-      if(shared){activate(shared);return await resolveConflict(shared,drafts.peer(shared.entry));}
+      if(shared){activateTab(shared);return await resolveConflict(shared,drafts.peer(shared.entry));}
       const plan=await post('work/plan',{revision:tree.revision,edits,operation,retire:proposal?.retire,version:proposal?.version,draftStamp:sync.stamp});
       if((proposal || ['remove','restore'].includes(operation?.kind)) && plan.changes.some(c=>drafts.peer(c.file.slice(project.src.length+1))))throw Error('涉及其他窗口草稿，请比较后再保存');
       if(!plan.changes.length && !plan.folders?.length)return notice('内容没有变化');
@@ -630,16 +634,16 @@ export async function activate(context){
       const result=await post('apply',{id:plan.id});
       phase='committed';
       navigation.invalidate();
-      drafts.published();
-      context.emit('workspace.published',{entries:plan.changes.map(c=>c.file)});
       report(result);
       publishTabs({plan,result,operation,proposal,src:project.src,tabs,history:editsHistory,submitted});
       if(current && !tabs.has(current.entry) || documentTab && !tabs.has(documentTab.entry)){
-        activate(tabs.get(current?.entry) || [...tabs.values()].at(-1));
+        activateTab(tabs.get(current?.entry) || [...tabs.values()].at(-1));
       }else if(current && (operation || proposal) && code.value!==normalize(current.text)){
         code.value=current.text;
         paintSource();
       }
+      drafts.published();
+      context.emit('workspace.published',{entries:plan.changes.map(c=>c.file)});
       selectedFile=operation?.to || current?.entry;
       if((await persist())?.ok===false)throw Error('草稿未同步，请保留当前窗口并备份');
     }catch(e){
@@ -736,12 +740,12 @@ export async function activate(context){
         const tab=createTab(item.entry,data,item);
         if(file && !data)tab.conflict=true;
       }
-      activate(tabs.get(saved.active) || [...tabs.values()].at(-1));
+      activateTab(tabs.get(saved.active) || [...tabs.values()].at(-1));
       if(changed().length)notice('已恢复 '+changed().length+' 份未保存草稿','build');
     }else{
       const first=project.routes.find(r=>r.html==='index.html') || project.routes[0];
       if(first)await openFile(first.entry);
-      else activate(null);
+      else activateTab(null);
     }
     if(signal.aborted)return;
     restoring=false;
@@ -749,7 +753,7 @@ export async function activate(context){
     persist();
     if(project.error)fail({message:project.error,diagnostic:project.diagnostic});
   }
-  let multiple=false,debugData=false;
+
   $('application').onclick=async()=>{
     if(busy)return;
     try{
@@ -781,85 +785,6 @@ export async function activate(context){
       }});
     }catch(e){fail(e);}
   }
-  for(const [key,action] of [['pause-flow','pause'],['next-step','next'],['resume-flow','resume']]){
-    $(key).onclick=()=>{
-      const frame=$('runtime').querySelector('iframe');
-      if(!frame || !debugData)return;
-      frame.contentWindow.postMessage({type:'step-control',action},new URL(frame.src).origin);
-      $('pause-flow').disabled=action!=='resume';
-    };
-  }
-  const filterTrace=row=>{row.hidden=!row.textContent.toLowerCase().includes($('trace-filter').value.toLowerCase());};
-  $('trace-filter').oninput=()=>{for(const row of $('log').children)if(row.dataset.trace)filterTrace(row);};
-  $('data-debug').onclick=()=>{
-    $('pause-flow').disabled=false;
-    $('trace-filter').value='';
-    if(!documentTab)return notice('请打开页面','warning');
-    debugData=true;
-    multiple=false;
-    $('output').hidden=false;
-    notice('数据调试 · 仅临时构建，切回设计模式结束','build');
-    switchMode('preview');
-  };
-  window.addEventListener('message',event=>{
-    if(!debugData || mode!=='preview' || event.data?.type!=='page-data')return;
-    const frame=$('runtime').querySelector('iframe');
-    if(!frame || frame.contentWindow!==event.source || new URL(frame.src).origin!==event.origin)return;
-    const {kind,target,text}=event.data;
-    if(![kind,target,text].every(v=>typeof v==='string'))return;
-    const page=documentTab;
-    notice((kind+' · '+target+'  '+text).slice(0,2200),kind.endsWith('错误')?'error':'build');
-    const row=$('log').firstElementChild;
-    if(row){
-      row.dataset.trace='true';
-      row.prepend(document.createTextNode(new Date().toISOString().slice(11,23)+' '));
-      try{if(JSON.parse(text)?.ms>100)row.prepend(document.createTextNode('慢操作 · '));}catch{}
-      filterTrace(row);
-    }
-    if(['表达式','计算错误','状态','依赖','请求','响应','缓存命中'].includes(kind))row?.append(button('编辑数据源',async()=>{
-      if(page!==documentTab || page!==current)return;
-      switchMode('design');
-      await dataEditor(null,{source:target});
-    }));
-    if(['动作','步骤结果','暂停'].includes(kind)){
-      const match=/pageData\.events\[(\d+)\]/.exec(kind==='暂停'?target:text);
-      if(match)row?.append(button('编辑事件',async()=>{
-        if(page!==documentTab || page!==current)return;
-        switchMode('design');
-        await dataEditor(null,{event:Number(match[1])});
-      }));
-    }
-    if(kind==='绑定')row?.append(button('编辑绑定',async()=>{
-      if(page!==documentTab || page!==current)return;
-      switchMode('design');
-      const n=page.parsed?.data.nodes.find(item=>item.attrs?.id?.value===target);
-      if(n)await dataEditor(n);
-    }));
-    row?.append(button('定位',async()=>{
-      if(page!==documentTab)return;
-      try{
-        if(kind==='绑定' || kind==='错误' || kind==='组件错误' || kind==='校验错误' || kind.startsWith('执行')){
-          const doc=page.parsed?.text===page.text?page.parsed.data:await post('work/scan',{entry:page.entry,text:page.text});
-          const n=doc.nodes.find(n=>n.attrs?.id?.value===target);
-          if(n && page===documentTab){
-            page.reveal=n.start;
-            activate(page);
-            switchMode('split');
-            return;
-          }
-        }
-        const entry=kind.startsWith('接口')?'scripts/api.js':page.entry+'.data.js';
-        const source=tabs.get(entry) || await post('work/read',{entry});
-        const i=source.text.indexOf(JSON.stringify(target));
-        if(page===documentTab)await jump(entry,i<0?1:source.text.slice(0,i).split('\n').length);
-      }catch(e){fail(e);}
-    }));
-  },{signal});
-  $('devices-preview').onclick=()=>{
-    if(!documentTab)return;
-    multiple=mode!=='preview' || !multiple;
-    switchMode('preview');
-  };
   function relative(entry,target){
     const from=entry.split('/').slice(0,-1),to=target.split('/');
     while(from.length && from[0]===to[0]){from.shift();to.shift();}
@@ -974,7 +899,7 @@ export async function activate(context){
     const source=tree.files.find(f=>f.editable && (f.entry===path || path.endsWith('/'+project.src+'/'+f.entry) || path===project.src+'/'+f.entry));
     if(source)$('log').firstElementChild?.append(button('定位 '+source.entry+' · '+line,()=>jump(source.entry,line,column)));
   }
-  $('find').onclick=()=>searchWorkspace({code,modal,ask,tabs,active:()=>current,activate,jump,notice,fail,createTab,editsHistory,signal});
+  $('find').onclick=()=>searchWorkspace({code,modal,ask,tabs,active:()=>current,activate:activateTab,jump,notice,fail,createTab,editsHistory,signal});
   $('diagnose').onclick=()=>runDiagnostics({code,tab:documentTab,tree,src:project.src,tabs,changed,notice,jump,active:()=>current,switchMode,art,fail,signal});
 
   context.panel('designer.canvas',{element:$('stage'),title:'UI Designer'});

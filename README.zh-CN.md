@@ -1,6 +1,6 @@
 # Netba Studio
 
-[English](README.md) · [UI Designer](docs/dev-studio.zh-CN.md) · [OpenAPI 命令](docs/openapi-cli.zh-CN.md) · [迁移记录与回滚](docs/migration-log.md)
+[English](README.md) · [UI Designer](docs/dev-studio.zh-CN.md) · [OpenAPI 命令](docs/openapi-cli.zh-CN.md) · [迁移记录与回滚](docs/migration-log.md) · [架构与 NetbaCLI 计划](docs/architecture.zh-CN.md)
 
 Netba Studio 是面向 Netba 生态的本地集成开发环境。首个产品模块 UI Designer 保留可视化设计、源码编辑、API 页面生成、多项目管理、构建和预览。现有 NetbaUI 项目无需转换。
 
@@ -28,6 +28,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ./kit/netbastudio --version
 cargo test --release --locked
+cargo test --release --locked --no-default-features --lib --test tools
 pnpm test
 pnpm exec playwright install chromium webkit
 # Linux 另执行 pnpm exec playwright install firefox

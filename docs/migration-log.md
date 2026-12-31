@@ -1,5 +1,7 @@
 # Netba Studio migration record
 
+For the subsequent workspace, module lifecycle and headless tool changes, see [current architecture](architecture.md).
+
 ## Source audit and rollout plan
 
 The baseline is NetbaUI 0.13.0, commit `361ef0e9f8a1c1a932df3ca80062ab8ca6a24972`.

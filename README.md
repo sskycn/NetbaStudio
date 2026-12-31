@@ -1,6 +1,6 @@
 # Netba Studio
 
-[简体中文](README.zh-CN.md) · [UI Designer](docs/dev-studio.md) · [OpenAPI](docs/openapi-cli.md) · [Migration and rollback](docs/migration-log.md)
+[简体中文](README.zh-CN.md) · [UI Designer](docs/dev-studio.md) · [OpenAPI](docs/openapi-cli.md) · [Migration and rollback](docs/migration-log.md) · [Architecture and NetbaCLI](docs/architecture.md)
 
 Netba Studio is a local IDE for the Netba ecosystem. UI Designer is its first product module. It includes a visual workbench, source editor, API page generation, project manager and local build and preview services. Projects remain standard NetbaUI projects.
 
@@ -30,6 +30,7 @@ pnpm build
 cargo fmt --all --check
 cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
+cargo test --release --locked --no-default-features --lib --test tools
 pnpm test
 pnpm exec playwright install chromium webkit
 # On Linux also install Firefox

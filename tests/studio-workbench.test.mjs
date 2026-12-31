@@ -390,3 +390,23 @@ test('moving module sources rebases the optional file list and rejects stale man
   const updated=JSON.parse(readFileSync(file('modules.json'),'utf8')).modules[0];
   assert.deepEqual(updated,{...item,title:'New name',entry:to,files:[to]});
 },'minimal'));
+
+test('a source review cannot overwrite a workbench draft created after review',()=>workspace(async(studio,app,cwd)=>{
+  const headers={...await studioHeaders(studio),'Content-Type':'application/json'};
+  async function post(path,body={},status=200){
+    const response=await fetch(studio+path,{method:'POST',headers,body:JSON.stringify(body)});
+    const result=await response.json();
+    assert.equal(response.status,status,JSON.stringify(result).slice(0,160));
+    return result;
+  }
+  const entry='pages/index.html';
+  const {text,digest,revision}=await post('source',{entry});
+  const {id}=await post('source/plan',{entry,digest,revision,text:text+'<!-- reviewed -->'});
+  const changed=text+'<!-- newer draft -->';
+  const saved=await post('work/drafts',{session:'b'.repeat(32),changes:[{entry,base:text,text:changed,digest,time:1}]});
+  const rejected=await post('apply',{id},409);
+  assert.match(rejected.error,/草稿/);
+  assert.equal(readFileSync(join(cwd,'src',entry),'utf8'),text);
+  const {key,version}=saved.records.find(record=>record.active);
+  assert.equal((await post('work/drafts',{version,key})).text,changed);
+},'minimal'));

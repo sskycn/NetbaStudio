@@ -156,3 +156,46 @@ test('an ambiguous response after publication is never replayed and the edit is 
     expect(readFileSync(path,'utf8')).toBe(source+'<!-- peer -->');
   },'minimal');
 });
+
+test('project tools retry only state synchronization after a confirmed apply',async({page})=>{
+  await workspace(async(studio,app,cwd)=>{
+    await page.goto(studio);
+    await expect(page.locator('#preview')).toContainText('林沐');
+    await page.locator('#theme-tab').click();
+    await page.getByLabel('紫色预设').click();
+    await page.locator('#review').click();
+    await expect(page.locator('#apply')).toBeEnabled();
+    let writes=0;
+    await page.route('**/apply',r=>{writes++;return r.continue();});
+    await page.route('**/state',r=>r.fulfill(failure),{times:1});
+    await page.locator('#apply').click();
+    await expect(page.locator('#summary')).toContainText(/已写入.*同步失败/);
+    const metadata=join(cwd,'.netbaui/studio.json');
+    const committed=readFileSync(metadata,'utf8');
+    await page.getByRole('button',{name:'重试同步'}).click();
+    await expect(page.locator('#diff')).toBeHidden();
+    await expect(page.locator('#status')).toContainText('构建成功');
+    expect(writes).toBe(1);
+    expect(readFileSync(metadata,'utf8')).toBe(committed);
+  });
+});
+
+test('failed temporary preview retires old links and does not change the draft',async({page})=>{
+  await workspace(async(studio,app,cwd)=>{
+    await bench(page,studio);
+    const path=join(cwd,'src/pages/index.html');
+    const source=readFileSync(path,'utf8');
+    await page.locator('[data-mode=code]').click();
+    await page.locator('#code').fill(source+'<!-- preview -->');
+    await page.locator('[data-mode=preview]').click();
+    await expect(page.locator('#inspect a')).toBeVisible();
+    await page.route('**/work/preview',r=>r.fulfill(failure),{times:1});
+    await page.locator('#refresh').click();
+    await expect(page.locator('#runtime')).toContainText('test sync error');
+    await expect(page.locator('#crumbs')).toContainText('预览失败');
+    await expect(page.locator('#inspect a')).toHaveCount(0);
+    await page.locator('[data-mode=code]').click();
+    await expect(page.locator('#code')).toHaveValue(source+'<!-- preview -->');
+    expect(readFileSync(path,'utf8')).toBe(source);
+  },'minimal');
+});

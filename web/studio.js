@@ -289,6 +289,8 @@ export async function activate(context){
       (plan.requiresConfirmation && !$('confirm-batch').checked);
   }
   async function review(configOnly = false, documentDraft = null, source = null) {
+    if(applying || signal.aborted)return;
+    committed=null;
     const isBatch = !source && !documentDraft && batching();
     const ticket = ++loading;
     plan=null;
@@ -379,27 +381,33 @@ export async function activate(context){
       }
     }
   }
-  let applying=false;
+  let applying=false,committed;
   async function apply() {
     if(applying || !plan || $('apply').disabled)return;
     applying=true;
-    let phase='review';
+    let phase=committed?'committed':'review';
     $('apply').disabled = true;
-    $('summary').textContent = plan.pages ? '正在复核接口文档与项目文件…' : '正在写入并构建项目…';
+    $('summary').textContent = committed?'正在刷新已保存的项目…':plan.pages ? '正在复核接口文档与项目文件…' : '正在写入并构建项目…';
     $('confirm-batch').disabled=true;
     $('diff').oncancel = event => event.preventDefault();
     for (const b of document.querySelectorAll('.close')) b.disabled = true;
     try {
-      const previous = project.pages[editingSlug];
-      const cleanPage = previous && JSON.stringify(previous) === JSON.stringify(selectedPage());
-      phase='applying';
-      await post('apply',{ id:plan.id, confirmed:$('confirm-batch').checked });
-      phase='committed';
-      const updated = await post('state');
-      project = updated;
+      if(!committed){
+        const previous=project.pages[editingSlug];
+        const cleanPage=previous && JSON.stringify(previous)===JSON.stringify(selectedPage());
+        phase='applying';
+        await post('apply',{id:plan.id,confirmed:$('confirm-batch').checked});
+        phase='committed';
+        committed={previous,cleanPage};
+      }
+      const {previous,cleanPage}=committed;
+      const updated=await post('state',{},signal);
+      if(plan.pages)await batch.applied(plan.configOnly,updated.revision);
+      if(signal.aborted)return;
+      committed=null;
+      project=updated;
       loadPages();
       if (plan.pages) {
-        await batch.applied(plan.configOnly);
         if (!plan.configOnly && (untouched || cleanPage)) {
           if (editingSlug) $('saved').value=editingSlug;
           else $('saved').selectedIndex=1;
@@ -445,9 +453,13 @@ export async function activate(context){
     } catch (err) {
       $('confirm-behavior').hidden=true;
       $('summary').textContent = writeFailure(err,phase);
+      if(committed && !signal.aborted){
+        $('apply').textContent='重试同步';
+        $('apply').disabled=false;
+      }
     }
     finally {
-      plan=null;
+      if(!committed)plan=null;
       applying=false;
       $('diff').oncancel = null;
       $('confirm-batch').disabled=false;

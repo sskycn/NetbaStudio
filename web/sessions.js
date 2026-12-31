@@ -15,11 +15,12 @@ export async function sessions(project,browser,notify,onChange){
     failed=true;
   }
   function accept(next){
+    if(!next?.stamp || !Number.isSafeInteger(next.revision) || !Array.isArray(next.records))throw new Error('草稿同步响应不完整');
+    if(!next.recovered && next.revision<index.revision)throw new Error('草稿索引版本已过期');
     if(next.recovered && next.revision<index.revision){
       parents.clear();
       ack.clear();
     }
-    if(!next.stamp || !Number.isSafeInteger(next.revision) || !Array.isArray(next.records))throw new Error('草稿同步响应不完整');
     index=next;
     const low=next.used>=next.capacity*.8 || next.records.length>=next.limit*.8;
     if(low && !warned)notify('项目草稿容量已使用 80% 以上，请导出或清理历史','warning');
@@ -163,7 +164,11 @@ export async function sessions(project,browser,notify,onChange){
       if(!ack.has(v.entry))ack.set(v.entry,new Set());
       ack.get(v.entry).add(v.version);
     },
-    published(){if(!closed)channel?.postMessage({session,saved:true});},
+    needsWrite:()=>retry,
+    published(){
+      if(!closed)try{channel?.postMessage({session,saved:true});}
+      catch{notify('无法通知其他窗口，请手动刷新','warning');}
+    },
     close(){closed=true;channel?.close();browser?.close();}
   };
 }

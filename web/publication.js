@@ -12,9 +12,16 @@ export function publishTabs({plan,result,operation,proposal,src,tabs,history,sub
   if(operation?.kind==='move'){
     for(const [entry,t] of [...tabs]){
       if(entry!==operation.from && !entry.startsWith(operation.from+'/'))continue;
+      const destination=operation.to+entry.slice(operation.from.length);
+      // A new tab may have appeared while the write was in flight.
+      if(tabs.has(destination)){
+        t.conflict=true;
+        tabs.get(destination).conflict=true;
+        continue;
+      }
       history.forget(t);
       tabs.delete(entry);
-      t.entry=operation.to+entry.slice(operation.from.length);
+      t.entry=destination;
       tabs.set(t.entry,t);
     }
   }

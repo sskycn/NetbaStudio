@@ -583,12 +583,12 @@ export function createBatch(getProject, save) {
       sources().forEach((s,i)=>catalogs.set(s,plan.catalogs[i]));
       render();
     },
-    async applied(configOnly) {
+    async applied(configOnly,revision) {
       const currentDraft=await post('batch');
       const snapshot=JSON.stringify(currentDraft.batch);
+      if (currentDraft.revision!==revision)throw Error('项目版本已变化，请重新同步');
       if (snapshot!==JSON.stringify(batch())) {
-        status('清单已被其他编辑器更新，请重新载入。',true);
-        return;
+        throw Error('清单已被其他编辑器更新，请重新载入。');
       }
       draft.manifestHash=currentDraft.manifestHash;
       draft.revision=currentDraft.revision;
