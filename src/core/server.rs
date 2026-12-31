@@ -12,6 +12,7 @@ use std::{
     io::Read,
     sync::{
         Arc,
+        atomic::{AtomicUsize, Ordering},
         mpsc::{self, Sender},
     },
     thread,
@@ -20,6 +21,19 @@ use tiny_http::{Header, Method, Request, Response, Server};
 
 const MAX_BODY: usize = 1024 * 1024;
 use crate::{StudioResult as Result, nonce};
+
+fn respond_result(request: Request, error_status: u16, result: Result<Value>) {
+    let (status, value) = match result {
+        Ok(value) => (200, value),
+        Err(error) => (error_status, crate::core::editor_error(error)),
+    };
+    respond(
+        request,
+        status,
+        "application/json",
+        value.to_string().as_bytes(),
+    );
+}
 
 struct Review {
     plan: store::Plan,
@@ -171,23 +185,34 @@ impl Studio {
             .replace("MANAGER_URL", manager.as_deref().unwrap_or(""));
         let ui = project.ui_dist().to_owned();
         let listener = server.clone();
-        // Keep slow network reads off the editor listener and the build worker.
-        // At most one active import and one pending request per dev session.
-        let (imports, jobs) = mpsc::sync_channel::<(Request, Vec<u8>, bool)>(1);
+        // An OpenAPI download can take seconds. Keep one running and one
+        // pending without blocking editor reads, draft flushes or reviews.
+        let (imports, documents) = mpsc::sync_channel::<(Request, Vec<u8>, bool)>(1);
+        thread::Builder::new()
+            .name("netbaui-import".into())
+            .spawn(move || {
+                for (request, body, remote) in documents {
+                    let result = document::editor(body, remote, request.url() == "/models");
+                    respond_result(request, 422, result);
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        // Preserve review ordering. Bound both the number of pending calls
+        // and their total payload to the size of one large source request.
+        let (edits, jobs) = mpsc::sync_channel::<(Request, Vec<u8>, bool)>(8);
+        let queued = Arc::new(AtomicUsize::new(0));
+        let worker_queued = Arc::clone(&queued);
         let worker_options = options.clone();
         let worker_tx = tx.clone();
         thread::Builder::new()
-            .name("netbaui-import".into())
+            .name("netba-editor".into())
             .spawn(move || {
                 let mut pending = None;
                 let mut draft = None;
                 let mut index = links::Index::default();
-                for (request, body, remote) in jobs {
+                for (request, body, _) in jobs {
+                    worker_queued.fetch_sub(body.len(), Ordering::Relaxed);
                     let (error_status, result) = match request.url() {
-                        "/document" | "/models" => (
-                            422,
-                            document::editor(body, remote, request.url() == "/models"),
-                        ),
                         "/reconcile" => (422, sync::compare(&body)),
                         path => (
                             409,
@@ -202,16 +227,7 @@ impl Studio {
                             ),
                         ),
                     };
-                    let (status, result) = match result {
-                        Ok(doc) => (200, doc),
-                        Err(error) => (error_status, crate::core::editor_error(error)),
-                    };
-                    respond(
-                        request,
-                        status,
-                        "application/json",
-                        result.to_string().as_bytes(),
-                    );
+                    respond_result(request, error_status, result);
                 }
             })
             .map_err(|e| e.to_string())?;
@@ -538,13 +554,33 @@ impl Studio {
                             continue;
                         }
                         if path != "/state" {
-                            match imports.try_send((req, body, !file)) {
+                            let import = matches!(path.as_str(), "/document" | "/models");
+                            let size = if import { 0 } else { body.len() };
+                            let job = (req, body, !file);
+                            let sent = if import {
+                                imports.try_send(job)
+                            } else if queued.fetch_add(size, Ordering::Relaxed) + size
+                                > 16 * MAX_BODY
+                            {
+                                Err(mpsc::TrySendError::Full(job))
+                            } else {
+                                edits.try_send(job)
+                            };
+                            if sent.is_err() {
+                                queued.fetch_sub(size, Ordering::Relaxed);
+                            }
+                            match sent {
                                 Ok(()) => {}
                                 Err(mpsc::TrySendError::Full((request, _, _))) => respond(
                                     request,
                                     429,
                                     "application/json",
-                                    r#"{"error":"文档读取中，请稍后重试"}"#.as_bytes(),
+                                    if import {
+                                        r#"{"error":"文档读取中，请稍后重试"}"#
+                                    } else {
+                                        r#"{"error":"编辑请求繁忙，请稍后重试"}"#
+                                    }
+                                    .as_bytes(),
                                 ),
                                 Err(mpsc::TrySendError::Disconnected((request, _, _))) => respond(
                                     request,
@@ -555,16 +591,7 @@ impl Studio {
                             }
                             continue;
                         }
-                        let (code, response) = match dispatch(&tx, None, false) {
-                            Ok(value) => (200, value),
-                            Err(error) => (409, crate::core::editor_error(error)),
-                        };
-                        respond(
-                            req,
-                            code,
-                            "application/json",
-                            response.to_string().as_bytes(),
-                        );
+                        respond_result(req, 409, dispatch(&tx, None, false));
                     }
                 }
             })

@@ -39,6 +39,25 @@ test('last file wins and repeated clicks share a read',async({page})=>{
   },'minimal');
 });
 
+test('a tree update between pointer down and up keeps the pressed page clickable',async({page})=>{
+  await workspace(async(studio,app,cwd)=>{
+    writeFileSync(join(cwd,'src/pages/next.html'),'<main>Here</main>');
+    await bench(page,studio);
+    await page.locator('[data-pane=pages]').click();
+    const next=file(page,'next');
+    await next.hover();
+    await page.mouse.down();
+    try{
+      writeFileSync(join(cwd,'src/pages/zzz.html'),'<p>new</p>');
+      await page.locator('#refresh').evaluate(button=>button.click());
+      await expect(file(page,'zzz')).toBeVisible();
+    }finally{
+      await page.mouse.up();
+    }
+    await expect(page.locator('#tabs .current')).toContainText('next.html');
+  },'minimal');
+});
+
 test('concurrent refresh preserves a trailing redraw and rejects mixed revisions',async({page})=>{
   await workspace(async(studio,app,cwd)=>{
     await bench(page,studio);

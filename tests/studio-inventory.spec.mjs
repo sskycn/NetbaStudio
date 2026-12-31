@@ -489,6 +489,8 @@ test('cross-page paste brings a bound subtree and local styles through one histo
   await expect(frame.locator('#amount-2')).toHaveCount(1);
   await page.locator('#save').click();
   await apply(page);
+  // A staged file can exist before the dev server publishes the build.
+  await expect(page.locator('#dirty')).toHaveText('已保存');
   await expect.poll(()=>existsSync(other+'.data.js')).toBe(true);
   expect(parseModule(readFileSync(other+'.data.js','utf8')).model.events[0].target).toBe('amount-2');
   expect(readFileSync(other,'utf8')).toContain('../components/caption.html');

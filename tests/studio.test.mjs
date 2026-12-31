@@ -1,8 +1,34 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { studioHeaders, workspace } from './studio-workspace.mjs';
 import { selection } from '../web/contract.js';
+
+test('editor reads proceed while an OpenAPI import waits for its response',()=>workspace(async studio=>{
+  const headers={...await studioHeaders(studio),'Content-Type':'application/json'};
+  const post=(path,data)=>fetch(studio+path,{method:'POST',headers,body:JSON.stringify(data)});
+  const waiting=Promise.withResolvers();
+  const source=createServer((_,response)=>waiting.resolve(response));
+  source.listen(0,'127.0.0.1');
+  await once(source,'listening');
+  const document=post('document',{url:'http://127.0.0.1:'+source.address().port+'/openapi.json'});
+  let response;
+  try{
+    response=await Promise.race([waiting.promise,document.then(()=>assert.fail('Import ended before reading the fixture'))]);
+    const reads=Array.from({length:6},()=>post('work/read',{entry:'pages/index.html'}));
+    await Promise.all(reads.map(async read=>{
+      const file=await read;
+      assert.equal(file.status,200);
+      assert.ok((await file.json()).digest);
+    }));
+  }finally{
+    response?.end(JSON.stringify(example()));
+    source.close();
+    assert.equal((await document).status,200);
+  }
+},'minimal'));
 
 // Run the original mapping fixtures through the native editor endpoints.
 function mapping(name, run) {

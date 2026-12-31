@@ -33,7 +33,11 @@ watched digest detects source-only edits. Changes during a pass request another
 pass. A pending redraw survives modal dialogs and writes. Three incompatible
 snapshot pairs produce an error while keeping the previous view.
 
-For warm files, preserve the tab buttons and explorer rows. A source edit can
+The explorer keeps matching rows attached during refresh, including when a
+pointer is pressed. OpenAPI document imports have a separate worker with one
+pending slot. Editor requests remain ordered in a queue limited to eight
+pending requests and 16 MiB of pending bodies per project session. HTTP 429
+indicates rejection before dispatch. A source edit can
 invalidate an in-flight scan or preview. Only the current render may update
 the canvas. The preview uses a separate origin and existing sandbox policy.
 A failed temporary build retires stale links and keeps the editor buffers.

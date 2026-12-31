@@ -33,9 +33,12 @@ export function fileExplorer(choose){
       last.active?.classList.add('active');
       return;
     }
+    // A refresh can finish between pointerdown and pointerup. Replacing a
+    // matching row would discard that click, keyboard focus and scroll.
+    const previous=last?.items===items && last.pane===pane && items.firstChild===last.commands?last:null;
     const buttons=new Map();
-    const fragment=document.createDocumentFragment();
-    fragment.append(commands);
+    if(previous)previous.commands.replaceWith(commands);
+    else items.replaceChildren(commands);
     const known=new Set(tree.files.map(f=>f.entry));
     const files=tree.files.concat(unsaved.filter(entry=>!known.has(entry)).map(entry=>({entry,editable:true})));
     for(const f of files){
@@ -43,22 +46,33 @@ export function fileExplorer(choose){
       if(q && !f.entry.toLowerCase().includes(q)) continue;
       if(!q && pane==='files' && folded.size && hidden(f.entry))continue;
       const name=q?f.entry:pane==='pages'?f.entry.slice(tree.pages.length+1):basename(f.entry);
-      const b=button(name,()=>{
+      const badge=f.dir?folded.has(f.entry)?'›':'⌄':f.managed?'托管':'';
+      const previousButton=previous?.buttons.get(f.entry);
+      const label=name+badge;
+      const b=previousButton?.textContent===label?previousButton:
+        button(name,null,f.dir?'folder':isPage(f.entry)?'page':'code');
+      if(b!==previousButton && badge)b.append(node('small','',badge));
+      b.onclick=()=>{
         if(f.dir){
           if(folded.has(f.entry))folded.delete(f.entry);else folded.add(f.entry);
           last=null;
         }
         choose(f);
-      },f.dir?'folder':isPage(f.entry)?'page':'code');
+      };
       b.title=f.entry;
       b.disabled=!f.dir && !f.editable && !f.mime;
       b.className='file'+(f.entry===selectedFile?' active':'');
       b.style.setProperty('--level',q || pane==='pages'?0:f.entry.split('/').length-1);
-      if(f.managed || f.dir)b.append(node('small','',f.dir?folded.has(f.entry)?'›':'⌄':'托管'));
       buttons.set(f.entry,b);
-      fragment.append(b);
     }
-    items.replaceChildren(fragment);
-    last={items,tree,key,commands,buttons,active:buttons.get(selectedFile)};
+    if(previous)for(const [entry,row] of previous.buttons){
+      if(buttons.get(entry)!==row)row.remove();
+    }
+    let next=commands.nextSibling;
+    for(const row of buttons.values()){
+      if(row===next)next=row.nextSibling;
+      else items.insertBefore(row,next);
+    }
+    last={items,tree,pane,key,commands,buttons,active:buttons.get(selectedFile)};
   };
 }

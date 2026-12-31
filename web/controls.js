@@ -10,8 +10,7 @@ export async function post(path, payload = {}, signal, attempt = 0) {
   // A 429 means the bounded queue rejected the request before dispatch.
   // Never retry a write after a network failure or an ambiguous response.
   if (response.status === 429 && !signal?.aborted) {
-    // Draft writes and document imports share a single bounded worker.
-    // Let read-only previews wait for it without growing the server queue.
+    // Read-only previews can wait longer behind a pending build.
     const retries = ['work/read','work/content','work/preview'].includes(path) ? 7 : 3;
     if (attempt < retries) {
       await response.text();
