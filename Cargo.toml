@@ -59,7 +59,7 @@ codegen-units = 8
 strip = "symbols"
 
 [dependencies]
-netbaui-compiler = { git = "https://github.com/sskycn/netbaui.git", rev = "f1faf33f1ca1b3f3b7d70026bb33d30138351927", features = ["project"] }
+netbaui-compiler = { git = "https://github.com/sskycn/netbaui.git", rev = "9e668bb47b21f2b71fec909b59d0bacd5036e9fc", features = ["project"] }
 serde = { version = "1", features = ["derive"] }
 swc_common = "=28.0.0"
 swc_html_ast = "=28.0.0"
