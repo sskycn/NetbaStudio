@@ -304,7 +304,7 @@ test('API import, field tree, mock and real preview keep custom test values out 
 }));
 
 test('native controller connects computed data, URL, actions, failure and a TypeScript hook',async({page})=>minimal(async(studio,app,cwd)=>{
-  const {emit}=await import('../compiler/rust/src/dev/studio/data-source.js');
+  const {emit}=await import('../web/data-source.js');
   const raw=html('<span hidden id="seed">[{"name":"Pear"},{"name":"Apple"}]</span><input id="search"><output id="count"></output><ul id="items"></ul><button id="run">Run</button><p id="result"></p><form id="repeated"></form><script type="module" src="./index.html.data.js"></script>');
   const model={
     sources:[
@@ -349,7 +349,7 @@ test('native controller connects computed data, URL, actions, failure and a Type
 }));
 
 test('inert data stays static, requests coalesce and writes cannot race or use the GET cache',async({page})=>minimal(async(studio,app,cwd)=>{
-  const {emit}=await import('../compiler/rust/src/dev/studio/data-source.js');
+  const {emit}=await import('../web/data-source.js');
   const buttons='<button id="read">Read</button><button id="post">Write</button><button id="cancel">Cancel</button><span id="busy">Busy</span><button class="nb-button" style="display:inline-flex!important;color:red" id="retry">Retry</button><p id="none">None</p><p id="result"></p>';
   const file=entry(cwd);
   writeFileSync(file,html(buttons));

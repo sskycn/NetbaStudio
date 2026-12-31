@@ -1,6 +1,6 @@
 # Studio business modules
 
-[简体中文](studio-modules.zh-CN.md) · [Studio](dev-studio.md) · [ERP integration](../examples/applications/erp/README.md)
+[简体中文](studio-modules.zh-CN.md) · [Studio](dev-studio.md) · [ERP integration](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/examples/applications/erp/README.md)
 
 ## Start with an existing page
 
@@ -56,4 +56,4 @@ if (check(42)) app.emit('saved',42);
 app.destroy();
 ```
 
-The registry accepts trusted `component`, `source`, `editor`, `validator`, `expression`, `step` and `template` functions. Synchronous `setup` receives a signal and a getter for declared `needs` such as `['source/stock']`. Return a function as `value` and optionally a synchronous `dispose`. Setup failures cancel the current batch. Cleanup runs in reverse dependency order. Catch invocation failures in the consuming action. The registry is local to the importing code. It does not evaluate configuration or install scripts in Studio. See [the ERP overview](../examples/applications/erp/overview.js) for a component with a cache and an adapter.
+The registry accepts trusted `component`, `source`, `editor`, `validator`, `expression`, `step` and `template` functions. Synchronous `setup` receives a signal and a getter for declared `needs` such as `['source/stock']`. Return a function as `value` and optionally a synchronous `dispose`. Setup failures cancel the current batch. Cleanup runs in reverse dependency order. Catch invocation failures in the consuming action. The registry is local to the importing code. It does not evaluate configuration or install scripts in Studio. See [the ERP overview](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/examples/applications/erp/overview.js) for a component with a cache and an adapter.

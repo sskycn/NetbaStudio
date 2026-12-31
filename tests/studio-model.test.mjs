@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {aggregate,formatted,sortRows,convert,calculate,decimalKey,decimalTotal} from '../src/data/values.js';
-import {decodeResponse,createRequest} from '../src/data/response.js';
-import {actionRunner,scheduler} from '../src/data/schedule.js';
-import {routeState} from '../src/data/routes.js';
-import {catalogSource,impact,readCatalog} from '../compiler/rust/src/dev/studio/catalog.js';
-import {emit,parseModule} from '../compiler/rust/src/dev/studio/data-source.js';
+import {aggregate,formatted,sortRows,convert,calculate,decimalKey,decimalTotal} from '../kit/ui/dist/data/values.js';
+import {decodeResponse,createRequest} from '../kit/ui/dist/data/response.js';
+import {actionRunner,scheduler} from '../kit/ui/dist/data/schedule.js';
+import {routeState} from '../kit/ui/dist/data/routes.js';
+import {catalogSource,impact,readCatalog} from '../web/catalog.js';
+import {emit,parseModule} from '../web/data-source.js';
 
 test('typed stable sort leaves input and null placement independent of direction',()=>{
   const sort=(values,type,more={})=>sortRows(values,[{type,...more}],v=>v);
@@ -139,7 +139,7 @@ test('large fan-out runs once per task in phase and dependency order',()=>{
   assert.equal(count,12000);
 });
 test('bulk cancellation preserves pending rows, retries only definite failures and releases controls on refresh error',async t=>{
-  const {bulkDelete}=await import('../compiler/rust/src/dev/studio/business.js');
+  const {bulkDelete}=await import('../web/business.js');
   const rows=[1,2,3,4].map(id=>({id})),calls=[],buttons=[],target={};
   const before=[globalThis.document,globalThis.confirm];
   t.after(()=>{[globalThis.document,globalThis.confirm]=before;});
@@ -168,7 +168,7 @@ test('bulk cancellation preserves pending rows, retries only definite failures a
 });
 
 test('application sources escape untrusted content, reject ambiguous routing and keep static pages script free',async()=>{
-  const {generate,defaults}=await import('../compiler/rust/src/dev/studio/application-source.js');
+  const {generate,defaults}=await import('../web/application-source.js');
   const app=defaults('company');
   const files=generate({...app,title:'<img src=x>'},{},()=>false);
   assert.match(files['pages/index.html'],/&lt;img src=x&gt;/);
@@ -197,7 +197,7 @@ test('legacy form controller migrates to pre-submit validation without replacing
   assert.match(current,/reportValidity/);
 });
 test('route ownership is checked on expanded paths and all output names',async()=>{
-  const {generate,defaults}=await import('../compiler/rust/src/dev/studio/application-source.js');
+  const {generate,defaults}=await import('../web/application-source.js');
   const app=defaults('company');
   const products={name:'goods',title:'Goods',path:'/products/:slug',mode:'ssg',values:'tea,milk'};
   const page={name:'info',title:'Info',path:'/products/tea',mode:'static'};
@@ -215,8 +215,8 @@ test('route ownership is checked on expanded paths and all output names',async()
 });
 
 test('a durable submission cannot change after a lost reply or failed write',async()=>{
-  const {submission}=await import('../src/data/document.js');
-  const {product}=await import('../src/data/values.js');
+  const {submission}=await import('../kit/ui/dist/data/document.js');
+  const {product}=await import('../kit/ui/dist/data/values.js');
   assert.equal(product('9007199254740991.23',3,2),'27021597764222973.69');
   let data,sequence=0;
   const open=()=>submission({read:()=>JSON.parse(data),write:v=>data=JSON.stringify(v),id:()=>String(++sequence)});
@@ -238,7 +238,7 @@ test('a durable submission cannot change after a lost reply or failed write',asy
 })
 
 test('exact expressions, guarded steps and parallel read groups compile only on demand',async()=>{
-  const {calculate}=await import('../src/data/values.js');
+  const {calculate}=await import('../kit/ui/dist/data/values.js');
   assert.equal(calculate('multiply','9007199254740993.01',2,2),'18014398509481986.02');
   assert.equal(calculate('subtract','1.01','-0.10',2),'1.11');
   assert.equal(calculate('equal','1.00',1),true);

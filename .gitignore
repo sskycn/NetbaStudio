@@ -1,0 +1,8 @@
+/target/
+/node_modules/
+/test-results/
+/playwright-report/
+/artifacts/
+/kit/
+.DS_Store
+__pycache__/

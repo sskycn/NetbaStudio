@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { binary, root } from '../compiler/src/native.mjs';
+import { binary, root } from './kit.mjs';
 import { execFileSync } from 'node:child_process';
 import { workspace } from './studio-workspace.mjs';
 
@@ -61,7 +61,7 @@ test('a blank page becomes a responsive, standalone home through the workbench',
     const source=readFileSync(join(cwd,'src/pages/home.html'),'utf8');
     expect(source).toContain('Explore the hills');
     expect(source).not.toMatch(/data-node|data-selected|studio-token|workbench\.js/);
-    execFileSync(binary,['--ui-root', root,'build','--out-dir','optimized','--max-compress'],{cwd});
+    execFileSync(binary,['build','--out-dir','optimized','--max-compress'],{cwd});
     const output=readFileSync(join(cwd,'optimized/home.html'),'utf8');
     expect(output).toContain('Explore the hills');
     expect(output).not.toMatch(/<script|workbench|studio-token|data-node|data-selected/);

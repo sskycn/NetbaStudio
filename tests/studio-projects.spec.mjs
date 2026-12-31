@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { binary, root } from '../compiler/src/native.mjs';
+import { binary, root } from './kit.mjs';
 import { studioHeaders } from './studio-workspace.mjs';
 
 test.use({javaScriptEnabled:true});
@@ -12,16 +12,16 @@ test('the local project manager isolates projects, live previews and unsaved dra
   const cwd=mkdtempSync(join(tmpdir(),'netbaui-projects-'));
   let child;
   try {
-    execFileSync(binary,['--ui-root',root,'init','existing','--template','shell'],{cwd});
+    execFileSync(binary,['init','existing','--template','shell'],{cwd});
     const config=join(cwd,'existing/netbaui.config.json');
     const original=readFileSync(config,'utf8');
     mkdirSync(join(cwd,'occupied'));
     if (process.platform!=='win32') symlinkSync('existing',join(cwd,'link'));
-    child=spawn(binary,['--ui-root',root,'studio','.'],{cwd});
+    child=spawn(binary,['studio','.'],{cwd});
     let log='';
     child.stdout.on('data',chunk=>{log+=chunk;});
     child.stderr.on('data',chunk=>{log+=chunk;});
-    const address=()=>log.match(/NetbaUI Projects: (http:\/\/127\.0\.0\.1:\d+\/)/)?.[1];
+    const address=()=>log.match(/Netba Studio Projects: (http:\/\/127\.0\.0\.1:\d+\/)/)?.[1];
     await expect.poll(()=>address() || log).toMatch(/^http:\/\//);
     const home=address();
     const headers=await studioHeaders(home);

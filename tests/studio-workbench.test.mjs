@@ -3,27 +3,30 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, writeFileSync, symlinkSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { studioHeaders, workspace } from './studio-workspace.mjs';
-import { definitions, compileHTML } from '../compiler/src/index.mjs';
-import { definitions as catalog, library, accepts } from '../compiler/rust/src/dev/studio/library.js';
-import { typed, splice } from '../compiler/rust/src/dev/studio/ranges.js';
+import {execFileSync} from 'node:child_process';
+import {kit,exe} from './kit.mjs';
+import { definitions as catalog, library, accepts } from '../web/library.js';
+import { typed, splice } from '../web/ranges.js';
 
 test('each compiler component has an insertable, compilable Studio example',()=>{
-  const all=JSON.parse(readFileSync(new URL('../docs/public-api.json',import.meta.url))).components;
-  for(const {name} of all){
+  const {components:all,native}=JSON.parse(readFileSync(new URL('./fixtures/components.json',import.meta.url)));
+  const samples=[];
+  for(const name of all){
     const tag=name==='app-layout'?'nb-app':'nb-'+name;
     assert.ok(library.some(d=>d.key===tag || d.key===name),name);
   }
   for(const {key,source} of library){
     const wrapped=key==='nb-tab'?'<nb-tabs>'+source+'</nb-tabs>':
       key==='nb-column'?'<nb-table id="test">'+source+'</nb-table>':source;
-    assert.ok(compileHTML(wrapped).html,key);
+    samples.push(wrapped);
   }
-  for(const key of Object.keys(definitions)){
+  for(const key of Object.keys(native)){
     const d=catalog.get('nb-'+key);
-    assert.equal(d.native,definitions[key][0]);
+    assert.equal(d.native,native[key]);
     assert.ok(d.name && d.events.length);
-    assert.ok(compileHTML(d.source).html,key);
+    samples.push(d.source);
   }
+  execFileSync(join(kit,'compile-fixture'+exe),[],{input:JSON.stringify(samples)});
   assert.equal(new Set(library.map(d=>d.key)).size,library.length);
   assert.equal(accepts('nb-tabs','div'),false);
   assert.equal(accepts('nb-tabs','nb-tab'),true);
@@ -164,7 +167,7 @@ test('moving an asset or a module updates static links in one checked transactio
 },'minimal'));
 
 test('independent edits merge and history refuses partial replay across tabs',async()=>{
-  const {changes,mergeText}=await import('../compiler/rust/src/dev/studio/drafts.js');
+  const {changes,mergeText}=await import('../web/drafts.js');
   assert.equal(mergeText('abc','Abc','abC'),'AbC');
   assert.equal(mergeText('abc','aBc','aXC'),null);
   assert.equal(mergeText('abc','0abc','1abc'),null);
@@ -192,7 +195,7 @@ test('independent edits merge and history refuses partial replay across tabs',as
 });
 
 test('branch cuts and close propagate across chained multi-file commands',async()=>{
-  const {changes,mergeText,mergeBlocks}=await import('../compiler/rust/src/dev/studio/drafts.js');
+  const {changes,mergeText,mergeBlocks}=await import('../web/drafts.js');
   const [a,b,c]=['a','b','c'].map(entry=>({entry,past:[],future:[],text:entry}));
   const undo={},redo={},tabs=new Map([a,b,c].map(t=>[t.entry,t]));
   let active=a;
@@ -265,7 +268,7 @@ test('project draft transactions retain active conflicts and recover a torn mani
 },'minimal'));
 
 test('line diff handles repeated suffixes and overlapping CRLF changes without stalling',async()=>{
-  const {mergeBlocks}=await import('../compiler/rust/src/dev/studio/drafts.js');
+  const {mergeBlocks}=await import('../web/drafts.js');
   const raw='\uFEFF<div>\r\n  First\r\n  Second\r\n  Third\r\n</div>';
   const parts=mergeBlocks(raw,raw.replace('First','My').replace('Third','My third'),raw.replace('First','Your').replace('Second','Your second'));
   assert.equal(parts.filter(p=>typeof p!=='string').length,1);
@@ -273,7 +276,7 @@ test('line diff handles repeated suffixes and overlapping CRLF changes without s
 });
 
 test('reopening a path from an undone create does not resurrect or replace the new tab',async()=>{
-  const {changes}=await import('../compiler/rust/src/dev/studio/drafts.js');
+  const {changes}=await import('../web/drafts.js');
   const tab=(entry,text)=>({entry,text,past:[],future:[],digest:null});
   const page=tab('index.html','A'),part=tab('part.html','');
   const tabs=new Map([[page.entry,page],[part.entry,part]]);
@@ -343,7 +346,7 @@ test('published changes require a fresh draft index and cleanup cannot retire ot
 },'minimal'));
 
 test('page data emission rejects cycles, credentials and edited controllers and preserves user code',async()=>{
-  const {emit,parseModule}=await import('../compiler/rust/src/dev/studio/data-source.js');
+  const {emit,parseModule}=await import('../web/data-source.js');
   const source=sources=>({sources,bindings:[],events:[]});
   const cycle=source([{name:'items',type:'api',method:'GET',url:'/api',params:{q:'$filter'}},{name:'filter',type:'derived',from:'items'}]);
   assert.throws(()=>emit(cycle),/循环依赖/);

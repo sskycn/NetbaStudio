@@ -4,14 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { binary, root } from '../compiler/src/native.mjs';
+import { binary, root } from './kit.mjs';
 import { workspace } from './studio-workspace.mjs';
 
 test.use({ javaScriptEnabled:true });
 const docs=join(root,'docs/openapi-example');
 const manifest='netbaui.openapi.json';
 const read=file=>readFileSync(file,'utf8');
-const clean=cwd=>JSON.parse(execFileSync(binary,['--ui-root',root,'openapi','--check','--json'],{cwd,encoding:'utf8'})).status;
+const clean=cwd=>JSON.parse(execFileSync(binary,['openapi','--check','--json'],{cwd,encoding:'utf8'})).status;
 const review=async page=>{
   await page.locator('#review').click();
   await expect(page.locator('#summary')).not.toContainText('正在检查');
@@ -106,7 +106,7 @@ test('Studio configures multiple documents, selects groups and previews the menu
 test('Studio opens an existing manifest on mobile, preserves selectors and synchronizes only reviewed changes',async ({page},info)=>{
   await workspace(async (studio,app,cwd)=>{
     cpSync(docs,cwd,{recursive:true});
-    execFileSync(binary,['--ui-root',root,'openapi','--write'],{cwd});
+    execFileSync(binary,['openapi','--write'],{cwd});
     const yaml=join(cwd,'projects.yaml');
     const file=join(cwd,manifest);
     const modified=statSync(file,{bigint:true}).mtimeNs;

@@ -31,7 +31,7 @@ async function deliver(page,server=false){
 }
 
 async function verifyStandalone(page,cwd,folder){
-  const {binary,root}=await import('../compiler/src/native.mjs');
+  const {binary,root}=await import('./kit.mjs');
   const {execFileSync}=await import('node:child_process');
   const output=join(cwd,'..','standalone');
   cpSync(join(cwd,'src'),join(output,'src'),{recursive:true});
@@ -44,7 +44,7 @@ async function verifyStandalone(page,cwd,folder){
   expect(config).toMatchObject({outDir:folder,maxCompress:true,manifest:folder==='release-server'});
   expect(config).not.toHaveProperty('host');
   expect(config).not.toHaveProperty('port');
-  execFileSync(binary,['--ui-root',root,'publish','--config',file.suggestedFilename()],{cwd:output,env:{...process.env,PATH:''},stdio:'pipe'});
+  execFileSync(binary,['publish','--config',file.suggestedFilename()],{cwd:output,env:{...process.env,PATH:''},stdio:'pipe'});
   const list=dir=>readdirSync(join(dir,folder),{recursive:true,withFileTypes:true})
     .filter(entry=>entry.isFile()).map(entry=>join(entry.parentPath,entry.name).slice(dir.length+1)).sort();
   const files=list(cwd);
@@ -360,9 +360,9 @@ test('changing publication status reviews stale pages and leaves hand edits alon
 }));
 
 test('native content publication stages changes, protects manual files and skips unchanged pages',async({page})=>minimal(async(studio,app,cwd)=>{
-  const {binary,root}=await import('../compiler/src/native.mjs');
+  const {binary,root}=await import('./kit.mjs');
   const {execFileSync}=await import('node:child_process');
-  const cli=(...flags)=>JSON.parse(execFileSync(binary,['--ui-root',root,'content','--json',...flags],{cwd,env:{...process.env,PATH:''},stdio:'pipe'}));
+  const cli=(...flags)=>JSON.parse(execFileSync(binary,['content','--json',...flags],{cwd,env:{...process.env,PATH:''},stdio:'pipe'}));
   await setup(page,studio,'journal');
   const offline=join(cwd,'..','offline');
   for(const file of ['src','netbaui.config.json'])cpSync(join(cwd,file),join(offline,file),{recursive:true});
@@ -379,7 +379,7 @@ test('native content publication stages changes, protects manual files and skips
   edit(original+'\n**New** text\n');
   expect(cli().changes.map(c=>c.file).sort()).toEqual(['src/application.json',path]);
   expect(read(cwd,path)).toBe(old);
-  const publish=()=>JSON.parse(execFileSync(binary,['--ui-root',root,'publish','--json'],{cwd,env:{...process.env,PATH:''},stdio:'pipe'}));
+  const publish=()=>JSON.parse(execFileSync(binary,['publish','--json'],{cwd,env:{...process.env,PATH:''},stdio:'pipe'}));
   const {rebuilt,verified}=publish();
   expect(verified).toBe(true);
   expect(rebuilt).toContain('pages/field.html');

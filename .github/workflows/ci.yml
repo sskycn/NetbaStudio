@@ -1,0 +1,62 @@
+name: Netba Studio
+on:
+  push:
+    branches: [main, 'migration/**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.0
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
+      - run: npm install --global pnpm@12.4.1
+      - run: pnpm install --frozen-lockfile
+      - name: Fetch locked dependencies
+        shell: bash
+        env:
+          SDK_TOKEN: ${{ secrets.NETBAUI_READ_TOKEN }}
+        run: |
+          if [ -n "$SDK_TOKEN" ]; then
+            auth=$(printf 'x-access-token:%s' "$SDK_TOKEN" | base64 | tr -d '\r\n')
+            echo "::add-mask::$auth"
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/sskycn/netbaui.git.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          fi
+          cargo fetch --locked
+      - run: cargo fmt --all --check
+      - run: cargo clippy --release --locked --all-targets -- -D warnings
+      - run: cargo test --release --locked
+      - run: pnpm build
+      - if: runner.os != 'Windows'
+        run: pnpm test
+      - run: pnpm pack:studio
+      - if: runner.os == 'Linux'
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - if: runner.os == 'Linux'
+        run: pnpm test:browser --workers 2
+      - if: runner.os == 'Linux'
+        run: pnpm benchmark
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NetbaStudio-${{ matrix.os }}
+          path: artifacts/NetbaStudio-*.tar.gz*
+          if-no-files-found: error

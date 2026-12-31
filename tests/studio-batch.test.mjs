@@ -5,7 +5,7 @@ import { cpSync, existsSync, readFileSync, writeFileSync, symlinkSync, appendFil
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { binary, root } from '../compiler/src/native.mjs';
+import { binary, root } from './kit.mjs';
 import { studioHeaders, workspace } from './studio-workspace.mjs';
 
 const filename = 'netbaui.openapi.json';
@@ -23,7 +23,7 @@ async function batch(run) {
     const file = path=>join(cwd,path);
     const read = path=>readFileSync(file(path),'utf8');
     const write = (path,data)=>writeFileSync(file(path),typeof data==='string'?data:JSON.stringify(data));
-    const check = ()=>JSON.parse(execFileSync(binary,['--ui-root',root,'openapi','--check','--json'],{cwd,encoding:'utf8'}));
+    const check = ()=>JSON.parse(execFileSync(binary,['openapi','--check','--json'],{cwd,encoding:'utf8'}));
     const fixtures = ()=>cpSync(join(root,'docs/openapi-example'),cwd,{recursive:true});
     await run({call,app,studio,file,read,write,check,fixtures});
   });

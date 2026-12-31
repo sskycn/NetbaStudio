@@ -2,13 +2,13 @@ import { test,expect } from '@playwright/test';
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { binary, root } from '../compiler/src/native.mjs';
+import { binary, root } from './kit.mjs';
 import { workspace } from './studio-workspace.mjs';
 
 test.use({ javaScriptEnabled:true });
 const read=file=>readFileSync(file,'utf8');
 const state=cwd=>JSON.parse(read(join(cwd,'.netbaui/studio.json'))).pages;
-const openapi=(cwd,mode)=>JSON.parse(execFileSync(binary,['--ui-root',root,'openapi',mode,'--json'],{cwd,encoding:'utf8'}));
+const openapi=(cwd,mode)=>JSON.parse(execFileSync(binary,['openapi',mode,'--json'],{cwd,encoding:'utf8'}));
 const tab=(panel,name)=>panel.getByRole('button',{name,exact:true}).click();
 const field=(root,name)=>root.getByLabel(name,{exact:true});
 async function apply(page) {

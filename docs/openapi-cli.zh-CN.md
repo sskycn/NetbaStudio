@@ -1,8 +1,8 @@
-# 用 netbaui openapi 批量生成和同步后台页面
+# 用 netbastudio openapi 批量生成和同步后台页面
 
 [English](openapi-cli.md) · [Studio](dev-studio.zh-CN.md) · [示例清单](openapi-example/netbaui.openapi.json)
 
-`netbaui openapi` 和原生 `netbaui-rs openapi` 使用相同的参数和退出码。首次运行生成页面，再次运行按同一来源和保存的映射增量同步。**默认预览，只有 `--write` 会写入。** 命令只读取指定的接口文档，不调用业务接口。使用旧版私有包时，请先用当前源码重新构建并安装匹配的 CLI。
+安装独立版后使用 `netbastudio openapi`。首次运行生成页面，再次运行按同一来源和保存的映射增量同步。**默认预览，只有 `--write` 会写入。** 命令只读取指定的接口文档，不调用业务接口。使用旧版私有包时，请先用当前源码重新构建并安装匹配的 CLI。
 
 原生 CLI 和 Studio 保留顶层 `data` 优先规则。嵌套响应可逐层识别元数据旁唯一的 `data`、`payload`、`result` 或 `page`，例如列表 `payload.page.records` 和总数 `payload.page.meta.count`。同层数字字段 `total`、`totalCount`、`count` 优先于 `pagination` 或 `meta` 内的数字。详情独立推断，例如 `data.result`。写入前请检查映射，歧义列表请明确配置 `rows` 与 `total`。用 `--list --json` 核对推断的分页映射。特殊协议可在应用的请求适配器中处理。
 
@@ -11,10 +11,10 @@
 在已有项目中直接传入一份或多份文件或 URL。支持 OpenAPI 3.0、3.1 和 Swagger 2.0，按内容识别 UTF-8 JSON 或 YAML。URL 指向原始文档，不能使用 Swagger UI 网页。
 
 ```sh
-netbaui openapi http://localhost:8080/v3/api-docs --list
-netbaui openapi http://localhost:8080/v3/api-docs contracts/teams.json --menu
-netbaui openapi http://localhost:8080/v3/api-docs contracts/teams.json --menu --write
-netbaui build
+netbastudio openapi http://localhost:8080/v3/api-docs --list
+netbastudio openapi http://localhost:8080/v3/api-docs contracts/teams.json --menu
+netbastudio openapi http://localhost:8080/v3/api-docs contracts/teams.json --menu --write
+netbastudio build
 ```
 
 | 参数 | 行为 |
@@ -23,7 +23,7 @@ netbaui build
 | `--batch FILE` | 指定批次清单，与位置参数互斥。都省略时只查找项目配置目录下的 `netbaui.openapi.json`，找不到就报错，不扫描目录 |
 | `--menu` | 直接传入来源时，为识别到的 Shell 或 Admin 菜单补上缺失入口。默认关闭。使用清单时只读取清单的 `menu` |
 | 默认预览 | 列出页面、操作、字段和文件差异。检查候选项目，不写源码、状态或发布目录 |
-| `--write` | 检查通过后应用整批变更。无差异直接成功。发布仍由 `netbaui build` 负责 |
+| `--write` | 检查通过后应用整批变更。无差异直接成功。发布仍由 `netbastudio build` 负责 |
 | `--write --expect HASH` | 重新计算计划，仅在与已审阅的 `planHash` 完全一致时写入。适合远程输入和需确认的行为变更 |
 | `--check` | 只读检查源码和映射是否需要同步，供 CI 使用 |
 | `--json` | 标准输出只写一份结构化报告，警告和错误见 `diagnostics` |
@@ -32,24 +32,24 @@ netbaui build
 
 ## 用清单固定生成范围
 
-从[空白工作台](app-shell.zh-CN.md#从空白工作台开始)开始。将[批次清单](openapi-example/netbaui.openapi.json)、[项目接口](openapi-example/projects.yaml)和[团队接口](openapi-example/teams.json)放在项目根目录。也可将任一 `input` 换成 HTTP(S) 地址。在有匹配 CLI 的项目目录中运行以下命令。
+从[空白工作台](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/app-shell.zh-CN.md#从空白工作台开始)开始。将[批次清单](openapi-example/netbaui.openapi.json)、[项目接口](openapi-example/projects.yaml)和[团队接口](openapi-example/teams.json)放在项目根目录。也可将任一 `input` 换成 HTTP(S) 地址。在有匹配 CLI 的项目目录中运行以下命令。
 
 ```sh
-netbaui openapi --batch netbaui.openapi.json
-netbaui openapi --write
-netbaui openapi --check --json
+netbastudio openapi --batch netbaui.openapi.json
+netbastudio openapi --write
+netbastudio openapi --check --json
 ```
 
-也可以直接从已安装依赖的 NetbaUI 仓库根目录试用。下面的路径指向新建的项目，清单里的两个输入相对清单本身定位。
+也可以直接从已安装依赖的 NetbaStudio 仓库根目录试用。下面的路径指向新建的项目，清单里的两个输入相对清单本身定位。
 
 ```sh
 pnpm build
-pnpm netbaui init my-admin --template shell
+./kit/netbastudio init my-admin --template shell
 cp docs/openapi-example/* my-admin/
-pnpm netbaui openapi --config my-admin/netbaui.config.json
-pnpm netbaui openapi --config my-admin/netbaui.config.json --write
-pnpm netbaui openapi --config my-admin/netbaui.config.json --check
-pnpm netbaui build --config my-admin/netbaui.config.json
+./kit/netbastudio openapi --config my-admin/netbaui.config.json
+./kit/netbastudio openapi --config my-admin/netbaui.config.json --write
+./kit/netbastudio openapi --config my-admin/netbaui.config.json --check
+./kit/netbastudio build --config my-admin/netbaui.config.json
 ```
 
 `version: 1` 清单由全局 `menu` 和非空 `sources` 组成。每个来源指定 `input`，可选请求前缀 `base` 和页面列表 `pages`。省略 `base` 时，已有页面保留原前缀，新页面从同源根路径请求。静态站点的 `base` 独立配置。显式页面要求唯一 `slug` 和非空 `operations`，可覆盖 `title`、`rowKey`、`rows`、`total`、`pageKey`、`sizeKey`。拒绝未知字段、空清单、重复选择、跨资源组合和无效映射。每页最多一个列表。行操作需要可读的行键。带总数的页码分页需要两个不同的查询参数及有效的列表和总数路径。例如用 `"rows": "payload.entries"` 指向对象数组、`"total": "meta.found"` 指向数字。根数组使用空路径并采用本地分页。
@@ -114,7 +114,7 @@ console.log(result);
 
 ## 增量同步
 
-把示例 `projects.yaml` 中三条路径的前缀从 `/projects` 改为 `/v2/projects`，保留操作 ID，并把 `Project.required` 从 `[name]` 改成 `[name, ownerEmail]`。再次运行 `netbaui openapi` 可看到 5 个已选操作的路径变更，以及新增、编辑表单的必填约束变化。文件差异如下。
+把示例 `projects.yaml` 中三条路径的前缀从 `/projects` 改为 `/v2/projects`，保留操作 ID，并把 `Project.required` 从 `[name]` 改成 `[name, ownerEmail]`。再次运行 `netbastudio openapi` 可看到 5 个已选操作的路径变更，以及新增、编辑表单的必填约束变化。文件差异如下。
 
 ```text
 settings  .netbaui/studio.json
@@ -155,7 +155,7 @@ pending · 2 pages · 4 files
 把本地接口文档、批次清单、生成的源码和 `.netbaui/studio.json` 一起提交。CI 在项目根目录运行以下命令。用固定的本地文档可避免依赖远程服务的可用性。
 
 ```sh
-netbaui openapi --check --json > openapi-report.json && netbaui build
+netbastudio openapi --check --json > openapi-report.json && netbastudio build
 ```
 
 | 退出码 | 含义 |
@@ -166,7 +166,7 @@ netbaui openapi --check --json > openapi-report.json && netbaui build
 
 `--json` 输出一份版本为 1 的报告。查看 `status`（`listed`、`clean`、`pending`、`written`、`blocked`）、`pages` 中的操作和变更、`files` 中的文件路径与前后摘要，以及 `diagnostics` 中的警告和错误。页面和操作的 `selected` 表示是否纳入本次生成。文本报告用 `+` 和 `-` 表示选中和未选中，`*` 表示必填。只列出候选项或无法形成计划时，`planHash` 为 `null`。
 
-`requiresConfirmation` 为真时，先审阅变更，再把本次 `planHash` 传给 `netbaui openapi --write --expect HASH`，并沿用相同来源和选项。文档、清单、项目配置、已保存映射或计划中的文件摘要变化后，旧摘要失效。不要在 CI 自动确认行为变化。
+`requiresConfirmation` 为真时，先审阅变更，再把本次 `planHash` 传给 `netbastudio openapi --write --expect HASH`，并沿用相同来源和选项。文档、清单、项目配置、已保存映射或计划中的文件摘要变化后，旧摘要失效。不要在 CI 自动确认行为变化。
 
 ## 写入保护与限制
 

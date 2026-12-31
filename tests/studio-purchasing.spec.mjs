@@ -6,7 +6,7 @@ import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import {author} from './purchasing-workspace.mjs';
 import {workspace} from './studio-workspace.mjs';
-import {binary,root} from '../compiler/src/native.mjs';
+import {binary,root} from './kit.mjs';
 
 test.use({javaScriptEnabled:true});
 function server(cwd){
@@ -30,7 +30,7 @@ test('visual purchasing workflow survives a restart, rejection and resubmission'
     page.on('pageerror',e=>errors.push(e.message));
     await page.setViewportSize({width:1480,height:990});
     await author(page,studio,cwd);
-    execFileSync(binary,['--ui-root',root,'build','--base','/'],{cwd});
+    execFileSync(binary,['build','--base','/'],{cwd});
     const host=server(cwd);
     const reviewer=await browser.newPage();
     reviewer.on('pageerror',e=>errors.push(e.message));
@@ -175,7 +175,7 @@ test('imported purchasing controls bind independently to a real account and cata
     await page.locator('#save').click();
     await apply();
     await expect(page.locator('#dirty')).toHaveText('已保存');
-    execFileSync(binary,['--ui-root',root,'build','--base','/'],{cwd});
+    execFileSync(binary,['build','--base','/'],{cwd});
     const host=server(cwd);
     try{
       const lines=createInterface({input:host.stdout})[Symbol.asyncIterator]();

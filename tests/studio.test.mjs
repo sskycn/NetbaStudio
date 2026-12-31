@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { studioHeaders, workspace } from './studio-workspace.mjs';
-import { selection } from '../compiler/rust/src/dev/studio/contract.js';
+import { selection } from '../web/contract.js';
 
 // Run the original mapping fixtures through the native editor endpoints.
 function mapping(name, run) {
@@ -28,7 +28,7 @@ function mapping(name, run) {
 }
 
 function example() {
-  return JSON.parse(readFileSync(new URL('../compiler/rust/src/dev/studio/example.json',import.meta.url),'utf8'));
+  return JSON.parse(readFileSync(new URL('../web/example.json',import.meta.url),'utf8'));
 }
 
 for (const version of ['3.0.3','3.1.0']) mapping('Studio reads OpenAPI ' + version + ' without acquiring data or server settings', async (parseContract,reconcile) => {

@@ -1,8 +1,8 @@
-# Batch generation and sync with netbaui openapi
+# Batch generation and sync with netbastudio openapi
 
 [简体中文](openapi-cli.zh-CN.md) · [Studio](dev-studio.md) · [Example batch](openapi-example/netbaui.openapi.json)
 
-`netbaui openapi` and the standalone `netbaui-rs openapi` share one interface and exit codes. Run the same command for initial generation and incremental syncs. **Preview is the default. Only `--write` changes files.** Generation reads the named documents and never invokes business operations. Rebuild older private archives from this checkout and install the matching CLI first.
+Use `netbastudio openapi` from the installed kit. Run the same command for initial generation and incremental syncs. **Preview is the default. Only `--write` changes files.** Generation reads the named documents and never invokes business operations. Rebuild older private archives from this checkout and install the matching CLI first.
 
 The native CLI and Studio keep the top-level `data` convention. For nested responses they follow a single `data`, `payload`, `result` or `page` wrapper alongside metadata. For example `payload.page.records` can use `payload.page.meta.count`. A numeric `total`, `totalCount` or `count` beside the collection wins over a count under `pagination` or `meta`. Detail responses use their own path, for example `data.result`. Check the generated mapping before writing. Use explicit `rows` and `total` paths for ambiguous collections. Review inferred pagination with `--list --json`. Keep application-specific protocols in your request adapter.
 
@@ -11,10 +11,10 @@ The native CLI and Studio keep the top-level `data` convention. For nested respo
 Supply one or more local files or HTTP(S) URLs in an existing project. The CLI recognizes UTF-8 JSON and YAML by content and accepts OpenAPI 3.0, 3.1 and Swagger 2.0. Use a direct document URL. Swagger UI pages are unsupported.
 
 ```sh
-netbaui openapi http://localhost:8080/v3/api-docs --list
-netbaui openapi http://localhost:8080/v3/api-docs contracts/teams.json --menu
-netbaui openapi http://localhost:8080/v3/api-docs contracts/teams.json --menu --write
-netbaui build
+netbastudio openapi http://localhost:8080/v3/api-docs --list
+netbastudio openapi http://localhost:8080/v3/api-docs contracts/teams.json --menu
+netbastudio openapi http://localhost:8080/v3/api-docs contracts/teams.json --menu --write
+netbastudio build
 ```
 
 | Option | Behavior |
@@ -23,7 +23,7 @@ netbaui build
 | `--batch FILE` | Supply a batch file. Mutually exclusive with positional inputs. If both are absent, look only for `netbaui.openapi.json` beside the project configuration. Fail if missing |
 | `--menu` | For direct inputs, add missing links to recognized Shell or Admin menus. Off by default. For batch input, set `menu` in the file instead |
 | Default preview | Show pages, operations, fields and file changes. Validate the candidate project without modifying sources, state or published files |
-| `--write` | Apply the whole batch after validation. An empty plan succeeds immediately. Publish separately with `netbaui build` |
+| `--write` | Apply the whole batch after validation. An empty plan succeeds immediately. Publish separately with `netbastudio build` |
 | `--write --expect HASH` | Recompute the plan and require an exact match with the reviewed `planHash`. Use this to pin remote inputs and confirm changes to operation behavior |
 | `--check` | Read-only check for pending source or mapping changes in CI |
 | `--json` | Emit one structured report on stdout. Find warnings and errors in `diagnostics` |
@@ -32,24 +32,24 @@ Choose at most one of `--list`, `--write` and `--check`. `--expect` requires `--
 
 ## Pin the scope with a batch file
 
-Start with the [blank workbench](app-shell.md#start-with-a-blank-workbench). Put the [batch file](openapi-example/netbaui.openapi.json), [project API](openapi-example/projects.yaml) and [team API](openapi-example/teams.json) at the project root. Either `input` can also be an HTTP(S) URL. Run these commands from the project directory with the matching CLI installed.
+Start with the [blank workbench](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/app-shell.md#start-with-a-blank-workbench). Put the [batch file](openapi-example/netbaui.openapi.json), [project API](openapi-example/projects.yaml) and [team API](openapi-example/teams.json) at the project root. Either `input` can also be an HTTP(S) URL. Run these commands from the project directory with the matching CLI installed.
 
 ```sh
-netbaui openapi --batch netbaui.openapi.json
-netbaui openapi --write
-netbaui openapi --check --json
+netbastudio openapi --batch netbaui.openapi.json
+netbastudio openapi --write
+netbastudio openapi --check --json
 ```
 
-To try the example from the NetbaUI checkout with its dependencies installed, create a fresh project and copy the three example files.
+To try the example from the NetbaStudio checkout with its dependencies installed, create a fresh project and copy the three example files.
 
 ```sh
 pnpm build
-pnpm netbaui init my-admin --template shell
+./kit/netbastudio init my-admin --template shell
 cp docs/openapi-example/* my-admin/
-pnpm netbaui openapi --config my-admin/netbaui.config.json
-pnpm netbaui openapi --config my-admin/netbaui.config.json --write
-pnpm netbaui openapi --config my-admin/netbaui.config.json --check
-pnpm netbaui build --config my-admin/netbaui.config.json
+./kit/netbastudio openapi --config my-admin/netbaui.config.json
+./kit/netbastudio openapi --config my-admin/netbaui.config.json --write
+./kit/netbastudio openapi --config my-admin/netbaui.config.json --check
+./kit/netbastudio build --config my-admin/netbaui.config.json
 ```
 
 A version 1 batch has a global `menu` boolean and a nonempty `sources` array. Each source has an `input`, optional request prefix `base` and optional `pages` array. Omitting `base` preserves the existing page’s prefix. New pages default to the current origin root. The static site’s `base` is independent. Each explicit page requires a unique `slug` and nonempty `operations`. It may override `title`, `rowKey`, `rows`, `total`, `pageKey` and `sizeKey`. The CLI rejects unknown fields, empty lists, duplicate selections, combinations across resources and invalid mappings. Each page has at most one list. Row actions require a readable row key. Numbered paging with a total requires two distinct query parameters and valid collection and count paths. For example, set `"rows": "payload.entries"` for an array of objects and `"total": "meta.found"` for a numeric count. Use an empty collection path and local pagination for a root array.
@@ -114,7 +114,7 @@ Keys are selected operation IDs or method/path strings such as `api['GET /teams'
 
 ## Incremental sync
 
-In `projects.yaml`, change the prefix of all three paths from `/projects` to `/v2/projects`. Keep the operation IDs and change the `required` array on `Project` from `[name]` to `[name, ownerEmail]`. Run `netbaui openapi` again. The preview shows five selected routes changing and the new requirement on the create and edit forms. The file summary reads as follows.
+In `projects.yaml`, change the prefix of all three paths from `/projects` to `/v2/projects`. Keep the operation IDs and change the `required` array on `Project` from `[name]` to `[name, ownerEmail]`. Run `netbastudio openapi` again. The preview shows five selected routes changing and the new requirement on the create and edit forms. The file summary reads as follows.
 
 ```text
 settings  .netbaui/studio.json
@@ -155,7 +155,7 @@ The blank Shell example touches 18 distinct files, including five starter files,
 Commit the local documents, batch configuration, generated sources and `.netbaui/studio.json` together. Using pinned local files keeps CI independent of the remote service. Run the following command in the project root.
 
 ```sh
-netbaui openapi --check --json > openapi-report.json && netbaui build
+netbastudio openapi --check --json > openapi-report.json && netbastudio build
 ```
 
 | Exit code | Meaning |
@@ -166,7 +166,7 @@ netbaui openapi --check --json > openapi-report.json && netbaui build
 
 `--json` prints one version 1 report. Inspect `status` (`listed`, `clean`, `pending`, `written` or `blocked`), `pages` for operations and changes, `files` for paths and before/after digests, and `diagnostics` for warnings and errors. The `selected` flag identifies included pages and operations. In text output, `+` marks selected operations, `-` marks unselected operations and `*` marks required fields. The `planHash` is `null` for discovery or when no plan could be formed.
 
-When `requiresConfirmation` is true, review the change and supply that `planHash` to `netbaui openapi --write --expect HASH` with the same inputs and options. Changes to document digests, batch settings, project configuration, saved mappings or planned file digests invalidate the hash. Avoid automatically confirming behavior changes in CI.
+When `requiresConfirmation` is true, review the change and supply that `planHash` to `netbastudio openapi --write --expect HASH` with the same inputs and options. Changes to document digests, batch settings, project configuration, saved mappings or planned file digests invalidate the hash. Avoid automatically confirming behavior changes in CI.
 
 ## Safeguards and limits
 

@@ -137,11 +137,13 @@ test('preview runs a generated controller from an unsaved page in a separate bui
 }));
 
 test('large outline is windowed and text edits reuse unchanged design elements',async({page})=>minimal(async(studio,app,cwd)=>{
+  // Native list and font layout on Linux Firefox can take several frames per row.
+  if (test.info().project.name==='firefox') test.setTimeout(150000);
   const base=documentText(Array.from({length:1200},(_,i)=>'<p>Text '+i+'</p>').join(''));
   writeFileSync(entry(cwd),base);
   await page.goto(studio+'workbench');
   const frame=page.frameLocator('#canvas');
-  await expect(frame.locator('p')).toHaveCount(1200);
+  await expect(frame.locator('p')).toHaveCount(1200,{timeout:test.info().project.name==='firefox'?30000:5000});
   await page.locator('[data-pane=tree]').click();
   expect(await page.locator('#tree button').count()).toBeLessThan(100);
   await page.locator('#tree').evaluate(el=>el.scrollTop=el.scrollHeight);
@@ -150,7 +152,7 @@ test('large outline is windowed and text edits reuse unchanged design elements',
   await expect(page.locator('#tree')).toContainText('Text 1199');
   await frame.locator('p').first().evaluate(el=>el.dataset.reused='yes');
   await page.locator('#code').fill(base.replace('Text 999','Updated'));
-  await expect(frame.locator('p').nth(999)).toHaveText('Updated');
+  await expect(frame.locator('p').nth(999)).toHaveText('Updated',{timeout:test.info().project.name==='firefox'?30000:5000});
   await expect(frame.locator('p').first()).toHaveAttribute('data-reused','yes');
 }));
 
@@ -222,7 +224,7 @@ test('source projections, joint search history and temporary TypeScript builds p
 }));
 
 test('controller examples initialize and release their listeners together without Studio',async({page})=>minimal(async(studio,app,cwd)=>{
-  const {library,controller}=await import('../compiler/rust/src/dev/studio/library.js');
+  const {library,controller}=await import('../web/library.js');
   const items=library.filter(d=>d.script);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));

@@ -5,7 +5,7 @@ import { readFileSync, existsSync, appendFileSync, writeFileSync, cpSync } from 
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { workspace } from './studio-workspace.mjs';
-import { binary, root } from '../compiler/src/native.mjs';
+import { binary, root } from './kit.mjs';
 
 test.use({ javaScriptEnabled:true });
 
@@ -49,7 +49,7 @@ test('Studio previews locally, reviews changes and publishes an independent shel
     await page.keyboard.press('Escape');
     expect(existsSync(settings)).toBe(false);
     await page.locator('#api-tab').click();
-    const doc = JSON.parse(readFileSync(join(root,'compiler/rust/src/dev/studio/example.json'),'utf8'));
+    const doc = JSON.parse(readFileSync(join(root,'web/example.json'),'utf8'));
     doc.paths['/members/{id}'].patch.requestBody.content['application/json'].schema.required = ['email'];
     await page.locator('#file').setInputFiles({name:'example.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
     await expect(page.locator('#source')).toHaveText('example.json');
@@ -200,7 +200,7 @@ test('theme history groups drags, invalidates redo and isolates page and project
 
 test('generated pages request nested rows, counts and details from the user API', async ({page})=>{
   await workspace(async (_,app,cwd)=>{
-    const doc=JSON.parse(readFileSync(join(root,'compiler/rust/src/dev/studio/example.json'),'utf8'));
+    const doc=JSON.parse(readFileSync(join(root,'web/example.json'),'utf8'));
     const json=path=>doc.paths[path].get.responses[200].content['application/json'];
     const object=properties=>({type:'object',properties});
     const {items,total}=json('/members').schema.properties.data.properties;
@@ -208,7 +208,7 @@ test('generated pages request nested rows, counts and details from the user API'
     const detail=json('/members/{id}');
     detail.schema=object({data:object({result:detail.schema})});
     writeFileSync(join(cwd,'members.json'),JSON.stringify(doc));
-    execFileSync(binary,['--ui-root',root,'openapi','members.json','--write'],{cwd});
+    execFileSync(binary,['openapi','members.json','--write'],{cwd});
     const requests=[];
     await page.route(/\/members(?:[/?]|$)/,async route=>{
       const url=new URL(route.request().url());
@@ -232,7 +232,7 @@ test('generated pages request nested rows, counts and details from the user API'
 test('The CLI and Studio share field overrides, source identity, menu links and request logic', async ({page})=>{
   await workspace(async (studio,app,cwd)=>{
     const cli = (...args)=>JSON.parse(execFileSync(binary,[
-      '--ui-root',root,'openapi','--json',...args
+      'openapi','--json',...args
     ],{cwd,encoding:'utf8'}));
     cpSync(join(root,'docs/openapi-example'),cwd,{recursive:true});
     expect(cli('--write').files).toHaveLength(18);
@@ -523,7 +523,7 @@ test('File YAML, invalid input and URL query handling leave credentials and cont
 
 for (const mode of ['cursor','offset','zero','hasMore','fixed']) test('generated '+mode+' pages navigate, retry and restart filtered results',async({page})=>{
   await workspace(async(_,app,cwd)=>{
-    const doc=JSON.parse(readFileSync(join(root,'compiler/rust/src/dev/studio/example.json'),'utf8'));
+    const doc=JSON.parse(readFileSync(join(root,'web/example.json'),'utf8'));
     const get=doc.paths['/members'].get;
     const model=get.responses[200].content['application/json'].schema.properties.data.properties;
     const fixed=mode==='fixed', cursor=mode==='cursor' || fixed;
@@ -541,7 +541,7 @@ for (const mode of ['cursor','offset','zero','hasMore','fixed']) test('generated
       model.meta={type:'object',properties:{[fixed?'token':'nextCursor']:{type:'string'}}};
     }
     writeFileSync(join(cwd,'members.json'),JSON.stringify(doc));
-    const cli=(...args)=>execFileSync(binary,['--ui-root',root,'openapi',...args],{cwd,encoding:'utf8'});
+    const cli=(...args)=>execFileSync(binary,['openapi',...args],{cwd,encoding:'utf8'});
     if (mode==='zero' || fixed) {
       const paging=fixed ? {paging:'cursor',pageKey:'after',nextCursor:'data.meta.token'} : {paging:'zero'};
       writeFileSync(join(cwd,'netbaui.openapi.json'),JSON.stringify({version:1,sources:[
@@ -607,7 +607,7 @@ for (const [name,schema,sizes] of [
   ['page range',{minimum:15,maximum:40,default:25},[25,20]]
 ]) test('generated page respects '+name+' size limits',async({page})=>{
   await workspace(async(_,app,cwd)=>{
-    const doc=JSON.parse(readFileSync(join(root,'compiler/rust/src/dev/studio/example.json'),'utf8'));
+    const doc=JSON.parse(readFileSync(join(root,'web/example.json'),'utf8'));
     const get=doc.paths['/members'].get;
     const model=get.responses[200].content['application/json'].schema.properties.data.properties;
     const position=get.parameters.find(p=>p.name==='page');
@@ -620,7 +620,7 @@ for (const [name,schema,sizes] of [
     } else if (offset) position.name='offset';
     Object.assign(get.parameters.find(p=>p.name==='limit').schema,schema);
     writeFileSync(join(cwd,'members.json'),JSON.stringify(doc));
-    execFileSync(binary,['--ui-root',root,'openapi','members.json','--write'],{cwd});
+    execFileSync(binary,['openapi','members.json','--write'],{cwd});
     const calls=[];
     await page.route('**/members?**',async route=>{
       const params=new URL(route.request().url()).searchParams;

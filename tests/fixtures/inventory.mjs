@@ -1,6 +1,6 @@
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
-import {inventorySources} from '../../compiler/rust/src/dev/studio/inventory.js';
+import {inventorySources} from '../../web/inventory.js';
 
 export function inventory(cwd){
   const path=entry=>join(cwd,'src',entry);

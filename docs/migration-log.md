@@ -26,3 +26,54 @@ packager used editor commands to prepare Fleetdesk.
 
 The pre-cutover binary and Git revision are rollback points. Stop one editor
 before starting the other. Do not delete project metadata or browser storage.
+
+## Ownership after extraction
+
+The original path history was filtered into a separate Git ancestry and joined at
+`cdd12f0`. See [original commit IDs](source-history.txt). The final import tree was
+compared to the original subtree before moving files. Tests, fixtures and manuals
+were snapshotted separately. The initial public SDK commit is `6e76973`.
+The exact SDK used by each build is recorded in Cargo.toml, Cargo.lock and the
+archive manifest. Studio uses the project feature of netbaui-compiler. The
+compiler and generated applications have no build dependency on Studio.
+
+| Boundary | Implementation and responsibilities |
+| --- | --- |
+| Studio Core | src/main.rs, src/core and web/core.js own startup, loopback endpoints, session lifetime, diagnostics and page activation. |
+| Workspace | src/workspace owns projects, managed writes, drafts, review, conflicts, history, recovery and upgrades. The SDK resolves project configuration. |
+| UI Designer | src/designer and web/workbench.js, web/studio.js and their ES modules own canvas tools, page generation, forms and OpenAPI. |
+| Editor | src/editor and the source tools in web own source ranges, code and file changes, search and reference updates. |
+| Build | src/build owns runtime verification and delivery. Core uses Project, Preview and dev_support for serialized builds, reload, logs and diagnostics. Debugging uses browser tools. |
+| Extension | web/extension.js registers trusted bundled modules by ID. Activation receives an AbortSignal and may return a cleanup function. Current pages use document lifetimes. |
+
+These are modules in one executable. The workspace remains the common review
+and write path. Future database, server and device tools can register separate
+views behind this interface. API and binding tools can reuse the designer's
+model and review operations. Deployment belongs behind an explicit Build action.
+No external plugin loader, credentials store, database client, server management,
+device integration or new deployment service ships with this migration.
+
+## Compatibility and reversal
+
+* Stop the old editor before launching `netbastudio dev` in the same directory.
+  Keep the same browser profile. Origin-specific browser storage depends on
+  reusing the port, so release it first. Keep netbaui.config.json, the source
+  tree and .netbaui together. Do not delete drafts or rewrite generated headers.
+  Legacy generator attribution is part of the existing file digests.
+* Use `netbastudio projects DIR` for `netbaui-rs studio DIR`. The studio alias
+  remains available. The new terminal labels are Netba Studio and Netba Studio
+  Projects. Adapt parsers that depend on the previous labels.
+* For older scripts set NETBASTUDIO_BIN to the absolute path of the installed
+  executable, or place the kit executable next to netbaui-rs with matching assets.
+  The NetbaUI CLI can then forward dev, studio, openapi, upgrade, content and
+  publish. Without a companion dev is preview-only. Use dev --no-studio to
+  explicitly avoid forwarding. The optional process launch is outside the SDK.
+* After `pnpm build`, run `node scripts/check-compat.mjs /absolute/path/to/old/netbaui-rs`
+  against the archived baseline. This compares generated source, metadata and
+  distribution bytes, checks a legacy draft, edits, previews and applies a review,
+  then reopens history and rebuilds with the original executable. Only temporary
+  copies are modified. Keep the baseline and a backup before switching versions.
+* To roll back, stop Studio, restore the earlier CLI and corresponding UI kit
+  together, and reopen the project in place. Review history before restoring any
+  earlier file. To reverse the repository cutover revert the cleanup commit in
+  NetbaUI and keep the Studio SDK pin until the prior workflow is verified.

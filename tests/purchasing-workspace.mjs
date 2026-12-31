@@ -1,7 +1,7 @@
 import {expect} from '@playwright/test';
 import {readFileSync,copyFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {root} from '../compiler/src/native.mjs';
+import {root} from './kit.mjs';
 
 // Only static layout is supplied. Drag the native detail table and configure
 // the controller through the same fields that a Studio user edits.

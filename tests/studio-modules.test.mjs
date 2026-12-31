@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createScope} from '../src/data/scope.js';
-import {createExtensions} from '../src/data/extensions.js';
-import {inspectModules,changeModule,serializeModules,unpackModule} from '../compiler/rust/src/dev/studio/module-model.js';
-import {instantiate,templates} from '../compiler/rust/src/dev/studio/module-templates.js';
-import {emit,parseModule} from '../compiler/rust/src/dev/studio/data-source.js';
+import {createScope} from '../kit/ui/dist/data/scope.js';
+import {createExtensions} from '../kit/ui/dist/data/extensions.js';
+import {inspectModules,changeModule,serializeModules,unpackModule} from '../web/module-model.js';
+import {instantiate,templates} from '../web/module-templates.js';
+import {emit,parseModule} from '../web/data-source.js';
 
 test('independent scopes, lifecycle, subscription deduplication and cache invalidation',async()=>{
   const errors=[];

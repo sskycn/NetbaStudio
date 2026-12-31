@@ -1,0 +1,69 @@
+[package]
+name = "netbastudio"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Netba Studio, the local IDE for the Netba ecosystem"
+repository = "https://github.com/sskycn/NetbaStudio"
+
+[profile.release]
+# Keep dependency code compact without repeating LLVM work at every CLI link.
+lto = "off"
+opt-level = "z"
+codegen-units = 1
+
+# Bound LLVM memory per unit. Keep the generic encoders in a separate
+# speed-optimized crate so compiler edits do not instantiate them again.
+[profile.release.package.netbaui-compiler]
+opt-level = "s"
+codegen-units = 8
+strip = "symbols"
+
+[profile.release.package.swc_ecma_minifier]
+opt-level = "s"
+
+[profile.release.package.serde_json]
+opt-level = 3
+
+[profile.release.package.sha2]
+opt-level = 3
+
+[profile.release.package.netbaui-encoding]
+opt-level = 2
+
+[profile.release.package.brotli]
+opt-level = 3
+
+[profile.release.package.zlib-rs]
+opt-level = 3
+
+[profile.release.package.netbastudio]
+opt-level = "s"
+codegen-units = 8
+strip = "symbols"
+
+[dependencies]
+netbaui-compiler = { git = "https://github.com/sskycn/netbaui.git", rev = "6e769735ed501847665e7777aefc0e3062d4f13d", features = ["project"] }
+serde = { version = "1", features = ["derive"] }
+swc_common = "=28.0.0"
+swc_html_ast = "=28.0.0"
+swc_html_parser = "=28.0.0"
+swc_css_ast = { version = "=28.0.0" }
+swc_css_parser = { version = "=28.0.0" }
+swc_ecma_ast = { version = "31.0.0" }
+swc_ecma_parser = { version = "48.0.0", default-features = false, features = ["typescript"] }
+swc_ecma_transforms_base = { version = "52.0.0" }
+base64 = { version = "0.23" }
+ctrlc = { version = "3.5", features = ["termination"] }
+tiny_http = { version = "0.12" }
+saphyr-parser = { version = "0.5" }
+ureq = { version = "3.6", default-features = false, features = ["rustls", "socks-proxy"] }
+url = { version = "2" }
+getrandom = { version = "0.4" }
+indexmap = { version = "2", features = ["serde"] }
+swc_css_visit = { version = "=28.0.0" }
+swc_ecma_visit = { version = "31.0.0" }
+percent-encoding = { version = "2" }
+serde_json = { version = "1", features=["preserve_order"] }
+sha2 = { version = "0.11" }
+tempfile = { version = "3" }

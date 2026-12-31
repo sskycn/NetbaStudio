@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {workspace} from './studio-workspace.mjs';
-import {emit,parseModule} from '../compiler/rust/src/dev/studio/data-source.js';
+import {emit,parseModule} from '../web/data-source.js';
 
 test.use({javaScriptEnabled:true});
 const minimal=fn=>workspace(fn,'minimal');
@@ -384,6 +384,8 @@ test('hierarchical tables reuse Table, preserve focus and reject cycles',async({
 }));
 
 test('large lookup columns populate a single native picker and validate against the full catalog',async({page})=>minimal(async(studio,app,cwd)=>{
+  // Native list and font layout on Linux Firefox can take several frames per row.
+  if (test.info().project.name==='firefox') test.slow();
   const columns=[{name:'sku',kind:'string',source:'products',unique:true,required:true},
     {name:'price',kind:'decimal',op:'lookup',left:'sku',right:'price',total:true}];
   const products=Array.from({length:1000},(_,i)=>({id:String(i+1),name:'Item '+(i+1),price:i?'0.05':'0.10'}));

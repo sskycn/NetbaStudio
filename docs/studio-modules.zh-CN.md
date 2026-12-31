@@ -1,6 +1,6 @@
 # Studio 业务模块
 
-[English](studio-modules.md) · [Studio](dev-studio.zh-CN.md) · [ERP 集成](../examples/applications/erp/README.zh-CN.md)
+[English](studio-modules.md) · [Studio](dev-studio.zh-CN.md) · [ERP 集成](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/examples/applications/erp/README.zh-CN.md)
 
 ## 接入已有页面
 
@@ -55,4 +55,4 @@ if (tools.get('validator','positive')(42)) app.emit('saved',42);
 app.destroy();
 ```
 
-支持 `component`、`source`、`editor`、`validator`、`expression`、`step` 和 `template` 七种可信函数。同步 `setup` 接收取消信号和依赖读取函数，只能读取 `needs` 声明的扩展，例如 `['source/stock']`。返回 `value` 函数和可选的同步 `dispose`。初始化失败时回滚当前批次，销毁顺序与依赖顺序相反。调用期间的异常由消费动作捕获。注册表只在主动导入的项目代码中运行，Studio 不执行配置中的脚本。可参考 [ERP 首页](../examples/applications/erp/overview.js) 的数据源与组件组合。
+支持 `component`、`source`、`editor`、`validator`、`expression`、`step` 和 `template` 七种可信函数。同步 `setup` 接收取消信号和依赖读取函数，只能读取 `needs` 声明的扩展，例如 `['source/stock']`。返回 `value` 函数和可选的同步 `dispose`。初始化失败时回滚当前批次，销毁顺序与依赖顺序相反。调用期间的异常由消费动作捕获。注册表只在主动导入的项目代码中运行，Studio 不执行配置中的脚本。可参考 [ERP 首页](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/examples/applications/erp/overview.js) 的数据源与组件组合。

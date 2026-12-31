@@ -2,7 +2,7 @@ import { test,expect } from '@playwright/test';
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync,spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { binary, root } from '../compiler/src/native.mjs';
+import { binary, root } from './kit.mjs';
 import { workspace } from './studio-workspace.mjs';
 
 test.use({ javaScriptEnabled:true });
@@ -11,7 +11,7 @@ const select=(root,name)=>root.getByRole('combobox',{name,exact:true});
 const button=(root,name)=>root.getByRole('button',{name,exact:true}).click();
 const read=path=>readFileSync(path,'utf8');
 const state=cwd=>JSON.parse(read(join(cwd,'.netbaui/studio.json'))).pages;
-const cli=(cwd,mode)=>JSON.parse(execFileSync(binary,['--ui-root',root,'openapi',mode,'--json'],{cwd,encoding:'utf8'}));
+const cli=(cwd,mode)=>JSON.parse(execFileSync(binary,['openapi',mode,'--json'],{cwd,encoding:'utf8'}));
 async function apply(page) {
   await page.locator('#review').click();
   await expect(page.locator('#apply')).toBeEnabled();
@@ -144,7 +144,7 @@ test('Dictionary bindings share a GET across table, filters, details and forms, 
     expect(saved.columns.find(c=>c.name==='cityId')).toMatchObject({dictionary:'dict3',dependsOn:'regionId'});
     expect(cli(cwd,'--check').status).toBe('clean');
     writeFileSync(spec,moved.replace('name: {type: string}', 'label: {type: string}'));
-    const rejected=spawnSync(binary,['--ui-root',root,'openapi','--write'],{cwd,encoding:'utf8'});
+    const rejected=spawnSync(binary,['openapi','--write'],{cwd,encoding:'utf8'});
     expect(rejected.status).not.toBe(0);
     expect(rejected.stdout+rejected.stderr).toContain('关联 GET');
     expect(state(cwd).contacts).toEqual(saved);
