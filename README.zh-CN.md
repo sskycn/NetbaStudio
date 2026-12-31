@@ -29,6 +29,7 @@ pnpm build
 ./kit/netbastudio --version
 cargo test --release --locked
 cargo test --release --locked --no-default-features --lib --test tools
+node scripts/check-headless.mjs
 pnpm test
 pnpm exec playwright install chromium webkit
 # Linux 另执行 pnpm exec playwright install firefox
@@ -51,3 +52,5 @@ Core 负责本机服务和项目会话，Workspace 管理文件、配置、草�
 2. 在原项目运行 `netbastudio dev`。核对草稿、历史和预览，保存前审阅差异。原有配置、路径、生成标记和历史格式保持不变。
 3. 旧脚本可将环境变量 `NETBASTUDIO_BIN` 指向独立版可执行文件的绝对路径。NetbaUI 在没有配套工具时仍可单独编译和预览。使用 `dev --no-studio` 强制只启动预览。
 4. 需要回退时关闭新版，用原来的 NetbaUI 361ef0e 版本重新打开。先核对未保存草稿和历史，不要删除元数据或直接覆盖用户修改。详细对照命令见[迁移记录](docs/migration-log.md)。
+
+[NetbaCLI 迁移清单和命令对照](docs/netbacli.md) · [架构及本机浏览器分组验证](docs/architecture.zh-CN.md)

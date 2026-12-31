@@ -31,6 +31,7 @@ cargo fmt --all --check
 cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
 cargo test --release --locked --no-default-features --lib --test tools
+node scripts/check-headless.mjs
 pnpm test
 pnpm exec playwright install chromium webkit
 # On Linux also install Firefox
@@ -42,3 +43,5 @@ pnpm pack:studio
 The browser configuration includes Firefox only on Linux. The archive check unpacks into a temporary directory, empties PATH and tests four templates, generation, upgrade and publish. Use a fresh output directory for each installation. For a release update the versions in Cargo.toml and package.json together, refresh Cargo.lock, review the CI results and distribute the matching `artifacts/NetbaStudio-*.tar.gz` and checksum. CI builds archives on Linux, macOS and Windows, including version tags. It does not publish automatically.
 
 To update the SDK, change its Git revision in Cargo.toml, refresh Cargo.lock, run `node scripts/build.mjs --update-runtime` and review runtime.json. Validate against an archived CLI before shipping. A normal build rejects a different runtime. A custom `--ui-root` must provide the same version, package exports and JS/CSS bytes.
+
+[NetbaCLI migration checklist and compatibility checks](docs/netbacli.md)

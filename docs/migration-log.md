@@ -101,3 +101,12 @@ device integration or new deployment service ships with this migration.
   together, and reopen the project in place. Review history before restoring any
   earlier file. To reverse the repository cutover revert the cleanup commit in
   NetbaUI and keep the Studio SDK pin until the prior workflow is verified.
+
+## Preparation for a standalone CLI
+
+Starting from `c122bf3`, shared file changes moved from the editor to
+`src/build/changes.rs`, and literal references moved to `src/workspace/links.rs`.
+The five generated client modules moved unchanged to `templates/`. Their published
+names and preview URLs are unchanged. The typed tool and argument contracts,
+verification steps and rollback conditions are in the [migration checklist](netbacli.md).
+No user data conversion or standalone repository is part of this step.

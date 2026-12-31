@@ -20,17 +20,22 @@ is needed.
 | `editor.js`, `search.js`, `ranges.js` | Lazy source editor, folding, substitutions and UTF-8 span conversions |
 | `canvas.js`, `handles.js`, `styles.js` | Script-free visual surface, gestures, incremental document and style changes |
 | `sessions.js`, `drafts.js`, `draft-versions.js` | Project journal queue, cross-window notification, IndexedDB, undo and recovery |
-| `publication.js`, `build.js`, `work-diagnostics.js`, `runtime-preview.js` | Receipts, reviewed operations, builds, diagnostics, preview frames and trace events |
-| `studio.js`, `project-browser.js`, `review-diff.js`, `batch.js` | Project tools, source selection, OpenAPI synchronization and review UI |
+| `save.js`, `conflicts.js`, `project-operations.js`, `preview-coordinator.js`, `publication.js`, `build.js`, `work-diagnostics.js`, `runtime-preview.js` | Receipts, reviewed operations, builds, diagnostics, preview frames and trace events |
+| `studio.js`, `project-browser.js`, `project-review.js`, `review-diff.js`, `batch.js` | Project tools, source selection, OpenAPI synchronization and review UI |
 
 The active text tab and displayed design page can differ in split mode.
 Each activation owns its tab map and draft session. Clicking an existing tab
 also supersedes pending navigation. Reads share one promise per entry and
-cache generation. A rejected read is evicted. A refresh captures tab identity,
+cache generation. Success and failure both check the selection and generation.
+An obsolete completion can retry only while its selection is current, up to
+three total attempts. A current failure is reported once and evicted. A refresh captures tab identity,
 digest and ownership, checks the tree and state revisions, and publishes the
 pair together. Project revisions describe configuration and ownership. The
 watched digest detects source-only edits. Changes during a pass request another
-pass. A pending redraw survives modal dialogs and writes. Three incompatible
+pass. A pending redraw survives modal dialogs and writes, including a
+failed load from an earlier write generation. The file index is cached by
+snapshot identity. Asset reads share promises in a bounded cache with two
+parallel lanes. Three incompatible
 snapshot pairs produce an error while keeping the previous view.
 
 The explorer keeps matching rows attached during refresh, including when a
@@ -64,7 +69,10 @@ the next animation frame. Stopping a module cancels its queued frames.
    lost response, inspect disk, project history and the draft comparison before
    retrying. Never replay an ambiguous write automatically. Only an explicit
    queue rejection before dispatch can trigger transport retries.
-5. If publication succeeded but synchronization failed, refresh the workspace
+5. Before accepting a disk reload, recheck the reviewed digest, ownership,
+   project revision and tab identity. For a peer merge, confirm the same
+   active draft version. Keep the local edit when the comparison is stale.
+6. If publication succeeded but synchronization failed, refresh the workspace
    or choose **重试同步** in project tools. This reads project state and can
    reconcile the latest draft snapshot. It never resubmits the consumed plan.
    Preserve `.netbaui`, browser storage and unsaved text until reconciliation.
@@ -75,12 +83,17 @@ the next animation frame. Stopping a module cancels its queued frames.
 Register only statically chosen loaders in `web/core.js`. A module supplies
 either `activate(context)` or `load()` resolving to an ES module with that
 export. `start(id)` rejects duplicate starts. Different IDs can coexist.
-`stop(id)` cancels one lifetime and permits restart. `destroy(id)` also
-unregisters it. Omitting the ID stops or destroys all modules.
+`stop(id)` immediately aborts the activation signal and withdraws commands,
+services, listeners, menus and panels. Await the returned promise for activation,
+reverse-order cleanup and pending command and event handlers to settle.
+`destroy(id)` also unregisters it. Omitting the ID affects all modules.
+Starting the same ID during teardown waits for that generation, including when
+it was destroyed and registered again. Listen for abort in any work that
+would otherwise wait indefinitely. Never await your own stop from a handler.
 
 | Context API | Contract |
 | --- | --- |
-| `signal`, `own(cleanup)` | Attach cancellable listeners and register cleanup in reverse order. A late activation releases its returned disposer immediately. |
+| `signal`, `own(cleanup)` | Attach cancellable listeners and register cleanup in reverse order. A late activation contributes its returned disposer to the same teardown. |
 | `command(id, fn)`, `execute(id, ...args)` | Synchronous or asynchronous handler. The caller handles command errors. |
 | `menu(id, descriptor)`, `panel(id, descriptor)` | Register display metadata or an existing element. The host uses `list(kind)` to enumerate contributions. |
 | `on(name, fn)`, `emit(name, data)` | Individual listener failures are reported without stopping delivery. |
@@ -102,12 +115,15 @@ link rewriting, review staging, history and rollback stay in one implementation.
 
 | API | Contract |
 | --- | --- |
+| `cli::parse(args)` | Returns an Invocation with options, action and output mode. Exclude the executable. Parsing leaves filesystem writes to dispatch. |
+| `ToolReport::write_to`, `Status::exit_code` | Use caller-owned streams for JSON or text. Convert to a process status only at the outer boundary. |
+| `Development::watch`, `Development::dev`, `preview_port()` | Run without the Studio host. Only dev has a preview port. |
 | `execute(ProjectOptions, Command)` | Performs init, build, check, test, OpenAPI, upgrade, content or publish. Pass an explicit working directory and SDK assets when embedding. |
 | `ToolReport` | `status` maps to 0 success, 1 failure, 2 pending review. `data` preserves per-command JSON. Human output and diagnostics are separate. |
 | `Development::<T>::open(&mut options, serve, reload)` | Uses the public SDK watcher. Disable serving for watch, enable for dev. The host chooses a request type and owns termination. |
 | `sender()`, `run(callback)` | Handle ready, built and request events. Send `Message::Stop` on shutdown. The host owns OS signal handling. |
 
-The launcher parses existing options and emits one JSON document for a
+The launcher delegates to `cli::parse` and emits one JSON document for a
 structured command. Configuration and argument failures use the SDK issue
 adapter with fallback NB5002. Compiler issues retain their codes. Editor
 responses keep NB8001 as their fallback. OpenAPI keeps its versioned report,
@@ -120,6 +136,8 @@ binary, then move the library to a shared versioned package and pin both hosts.
 The existing Studio command aliases remain until consumers can upgrade. Keep
 interactive confirmation and editor sessions in Studio. A separate repository
 and a third-party plugin loader are outside this change.
+
+The [migration checklist](netbacli.md) lists files, compatibility cases and rollback gates.
 
 ## Verification
 
@@ -135,8 +153,8 @@ node scripts/check-compat.mjs /absolute/path/to/archived/netbaui-rs
 ```
 
 The regular build and full browser commands are in the README. Linux runs
-Chromium, Firefox and WebKit. Windows and macOS run the Node suite and Chromium
-smoke tests in CI. Test Firefox only on Linux. The benchmark checks retained
+Chromium, Firefox and WebKit. All jobs run Node tests and an isolated Rust build.
+Windows and macOS run Chromium smoke tests. macOS also runs WebKit smoke tests. Test Firefox only on Linux. The benchmark checks retained
 resources, incremental editing, warm file switching and generated-page filtering.
 Switch latency measures synchronous click handling, separately from frame timing.
 
