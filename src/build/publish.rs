@@ -3,13 +3,13 @@
 use crate::ToolReport;
 use crate::{
     StudioResult as Result,
+    build::changes::{self, Edit, Request},
     designer::{
         content,
         site::{articles, pretty, read, sitemap, validate_routes},
     },
-    editor::links,
-    editor::work,
     workspace::files,
+    workspace::links,
     workspace::recovery,
     workspace::store::{Workspace, hash},
 };
@@ -138,7 +138,11 @@ pub(crate) fn run(options: ProjectOptions, write: bool, deep: bool) -> Result<To
         }
         if before.as_deref() != Some(&text) {
             app["generated"][&entry] = json!(hash(&text));
-            edits.push(json!({"entry":entry,"digest":digest,"text":text}));
+            edits.push(Edit {
+                entry,
+                digest,
+                text,
+            });
         } else {
             inputs.push((format!("{}/{entry}", ws.src), hash(&text)));
         }
@@ -149,21 +153,17 @@ pub(crate) fn run(options: ProjectOptions, write: bool, deep: bool) -> Result<To
         pretty(&app)?
     };
     if updated != config {
-        edits.push(json!({"entry":"application.json","digest":hash(&config),"text":updated}));
+        edits.push(Edit {
+            entry: "application.json".into(),
+            digest: Some(hash(&config)),
+            text: updated,
+        });
     }
     let stamp = recovery::current_stamp(&ws)?;
-    let paths = edits
-        .iter()
-        .filter_map(|e| e["entry"].as_str().map(str::to_owned))
-        .collect::<Vec<_>>();
+    let paths = edits.iter().map(|e| e.entry.clone()).collect::<Vec<_>>();
     recovery::ensure_clean(&ws, &paths)?;
-    let req = json!({"revision":ws.revision,"edits":edits,"retire":retire,"draftStamp":stamp});
-    let mut plan = work::review(
-        &ws,
-        &options,
-        &serde_json::to_vec(&req).map_err(|e| e.to_string())?,
-        &mut links::Index::default(),
-    )?;
+    let req = Request::generated(&ws, stamp.clone(), edits, retire);
+    let mut plan = changes::review(&ws, &options, req, &mut links::Index::default())?;
     plan.copies.extend(inputs);
     let changes = plan.files();
     let mut rebuilt = Vec::new();

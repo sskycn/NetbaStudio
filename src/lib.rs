@@ -4,6 +4,7 @@ mod build;
 #[cfg(feature = "studio")]
 pub mod core;
 mod designer;
+#[cfg(feature = "studio")]
 mod editor;
 mod runtime;
 mod tools;

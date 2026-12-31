@@ -2,7 +2,7 @@
 use super::{Message, Preview};
 use crate::{
     designer::content, designer::document, designer::generate, designer::openapi, designer::sync,
-    editor::impact, editor::links, editor::source, editor::work, workspace::history,
+    editor::impact, editor::source, editor::work, workspace::history, workspace::links,
     workspace::recovery, workspace::store,
 };
 use netbaui_compiler::{BuildRequest, Manifest, Project, ProjectOptions};

@@ -2,8 +2,8 @@
 //! The controller model is read only from a JSON initializer, never executed.
 use crate::{
     StudioResult as Result,
-    editor::links::{self, Index},
     workspace::files,
+    workspace::links::{self, Index},
     workspace::store::Workspace,
 };
 use serde::Deserialize;
