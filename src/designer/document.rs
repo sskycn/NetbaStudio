@@ -1,6 +1,6 @@
 //! Single-document OpenAPI input for Studio. No business requests or external
 //! references are followed. This module is only compiled into the native CLI.
-use crate::core::server::Result;
+use crate::StudioResult as Result;
 use saphyr_parser::{Event, Parser, ScalarStyle};
 use serde::Deserialize;
 use serde_json::{Value, json};

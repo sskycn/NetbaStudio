@@ -1,46 +1,11 @@
 //! Page-local option sources. Field bindings never carry request code or secrets.
+use crate::workspace::model::Dictionary;
 use crate::{
     StudioResult as Result,
     designer::generate::{Field, Operation, Page, key, lookup, valid_route, valid_text},
 };
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Dictionary {
-    pub id: String,
-    name: String,
-    kind: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    items: Vec<Item>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    remote: Option<Remote>,
-}
-
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Item {
-    value: Value,
-    label: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    parent: Option<String>,
-}
-
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Remote {
-    // Only an explicitly selected list follows a document operation ID.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    operation: Option<String>,
-    path: String,
-    rows: String,
-    value_key: String,
-    label_key: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    parameter: Option<String>,
-}
 
 pub(crate) fn kind(field: &Field) -> &str {
     match field.kind.as_str() {

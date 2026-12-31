@@ -3,7 +3,7 @@
 use crate::{
     StudioResult as Result,
     editor::source,
-    editor::work,
+    workspace::files,
     workspace::store::{Plan, Workspace},
 };
 use netbaui_compiler::Project;
@@ -199,15 +199,15 @@ impl Index {
         drafts: &HashMap<String, String>,
         copying: bool,
     ) -> Result<HashMap<String, Vec<String>>> {
-        let mut paths: HashSet<_> = work::walk(ws, "", false)?
+        let mut paths: HashSet<_> = files::walk(ws, "", false)?
             .into_iter()
             .filter(|(_, dir)| !*dir)
             .map(|(p, _)| p)
             .collect();
-        paths.extend(drafts.keys().filter(|k| work::valid(k)).cloned());
+        paths.extend(drafts.keys().filter(|k| files::valid(k)).cloned());
         self.0.retain(|p, _| paths.contains(p));
         let mut uses: HashMap<String, Vec<String>> = HashMap::new();
-        let mut inputs: Vec<_> = paths.iter().filter(|p| work::source_file(p)).collect();
+        let mut inputs: Vec<_> = paths.iter().filter(|p| files::source_file(p)).collect();
         inputs.sort();
         let mut budget = 128 * 1024 * 1024usize;
         for entry in inputs {
@@ -221,7 +221,7 @@ impl Index {
             let Some(text) = (if let Some(t) = drafts.get(entry) {
                 Some(t.clone())
             } else {
-                work::source(ws, entry)?
+                files::source(ws, entry)?
             }) else {
                 continue;
             };
@@ -314,7 +314,7 @@ pub(crate) fn rebase(body: &[u8]) -> Result<serde_json::Value> {
         text: String,
     }
     let Paste { from, to, mut text } = serde_json::from_slice(body).map_err(|e| e.to_string())?;
-    if !work::valid(&from) || !work::valid(&to) {
+    if !files::valid(&from) || !files::valid(&to) {
         return Err("页面路径无效".into());
     }
     if parent(&from) != parent(&to) {
@@ -361,19 +361,19 @@ pub(crate) fn retarget(ws: &Workspace, body: &[u8]) -> Result<serde_json::Value>
         owners: Vec<String>,
     }
     let Fork { entry, to, owners } = serde_json::from_slice(body).map_err(|e| e.to_string())?;
-    if !work::valid(&to)
+    if !files::valid(&to)
         || !to.ends_with(".html")
         || parent(&to) != parent(&entry)
         || !to
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"/.-_".contains(&b))
-        || work::source(ws, &to)?.is_some()
+        || files::source(ws, &to)?.is_some()
     {
         return Err("目标版本路径冲突或无效".into());
     }
     let mut out = vec![];
     for owner in owners {
-        let mut text = work::source(ws, &owner)?.ok_or("使用方不存在")?;
+        let mut text = files::source(ws, &owner)?.ok_or("使用方不存在")?;
         let digest = crate::workspace::store::hash(&text);
         let mut spans = scan(&owner, &text)?;
         spans.sort_unstable();
@@ -392,7 +392,7 @@ pub(crate) fn retarget(ws: &Workspace, body: &[u8]) -> Result<serde_json::Value>
         if crate::workspace::store::hash(&text) == digest {
             return Err(format!("引用已变化 · {owner}"));
         }
-        out.push(serde_json::json!({"entry":owner,"file":{"digest":digest,"text":work::source(ws,&owner)?},"text":text}));
+        out.push(serde_json::json!({"entry":owner,"file":{"digest":digest,"text":files::source(ws,&owner)?},"text":text}));
     }
     Ok(serde_json::Value::Array(out))
 }

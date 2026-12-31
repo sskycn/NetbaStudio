@@ -2,7 +2,7 @@
 //! Interrupted plans remain reviewable even if only a prefix reached disk.
 use crate::{
     StudioResult as Result,
-    editor::work,
+    workspace::files,
     workspace::store::{Plan, Workspace, hash, target},
 };
 use serde::{Deserialize, Serialize};
@@ -77,7 +77,7 @@ pub(crate) fn inspect(ws: &Workspace, body: &[u8]) -> Result<Value> {
         let record = read(ws, &id)?;
         if let Some(entry) = req["entry"].as_str() {
             if !(entry.starts_with("components/") || entry.starts_with("layouts/"))
-                || !work::valid(entry)
+                || !files::valid(entry)
                 || !entry.ends_with(".html")
             {
                 return Err("请选择组件".into());
@@ -167,7 +167,7 @@ pub(crate) fn restore(ws: &Workspace, plan: &mut Plan, id: &str) -> Result<()> {
     let prefix = format!("{}/", ws.src);
     for (folder, created) in record.folders {
         let entry = folder.strip_prefix(&prefix).ok_or("目录无效")?;
-        if !work::valid(entry) || ws.managed(entry) {
+        if !files::valid(entry) || ws.managed(entry) {
             return Err("无法恢复托管目录".into());
         }
         if target(&ws.root, &folder)?.is_dir() == created {
@@ -178,7 +178,7 @@ pub(crate) fn restore(ws: &Workspace, plan: &mut Plan, id: &str) -> Result<()> {
         if ws.managed(&f.entry) {
             return Err("无法恢复托管文件".into());
         }
-        let current = work::source(ws, &f.entry)?;
+        let current = files::source(ws, &f.entry)?;
         if current == f.before {
             continue;
         }

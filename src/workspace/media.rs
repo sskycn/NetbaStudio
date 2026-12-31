@@ -1,5 +1,5 @@
 //! Media is transported as base64 only inside the reviewed transaction.
-use crate::core::server::Result;
+use crate::StudioResult as Result;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use std::borrow::Cow;
 
@@ -71,7 +71,7 @@ fn static_svg(s: &str) -> bool {
     {
         return false;
     }
-    let Ok((doc, _)) = crate::editor::source::parse(s, false) else {
+    let Ok((doc, _)) = super::files::parse(s, false) else {
         return false;
     };
     let mut stack: Vec<_> = doc.children.iter().collect();

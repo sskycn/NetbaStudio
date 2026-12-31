@@ -1,9 +1,9 @@
 import {node, action, post} from './controls.js';
-import {encoder, decoder, escape, splice} from './ranges.js';
+import {encoder, decoder, escape, splice,attribute} from './ranges.js';
 import {definitions, accepts, sectionStyles, library, controller} from './library.js';
 import {handles} from './handles.js';
 import {writeStyle,reviseSheet} from './styles.js';
-import {inspect,attribute} from './inspector.js';
+import {inspect} from './inspector.js';
 
 const $=id=>document.getElementById(id);
 const safe=new Set(('div header footer main aside address blockquote section article nav h1 h2 h3 h4 h5 h6 p br strong em small span i u s b a ul ol li details summary form label input select textarea option button output fieldset legend table tr th td tbody thead tfoot caption code pre figure figcaption img hr time mark sub sup progress meter dl dt dd video dialog').split(' '));

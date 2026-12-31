@@ -1,6 +1,5 @@
 import {labelled,node,choose,post} from './controls.js';
-import {encoder,decoder,splice,escape} from './ranges.js';
-import {attribute} from './inspector.js';
+import {encoder,decoder,splice,escape,attribute} from './ranges.js';
 import {variants} from './library.js';
 
 const name=/^[a-z][a-z0-9_-]*$/;

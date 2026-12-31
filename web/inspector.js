@@ -1,22 +1,6 @@
 import {node, labelled, choose, action} from './controls.js';
-import {decoder,encoder,escape} from './ranges.js';
+import {attribute,escape} from './ranges.js';
 import {definitions,variants} from './library.js';
-
-export function attribute(n,key,value,raw){
-  const old=n.attrs[key];
-  const literal=typeof value==='string' && value && ['class','title','aria-label'].includes(key)?{node:n,key,value}:null;
-  // Preserve original case, spacing and quoting around a literal attribute.
-  if(old && typeof value==='string' && value && raw){
-    const original=decoder.decode(encoder.encode(raw).subarray(old.start,old.end));
-    const quoted=original.match(/^([^=]+=\s*)(["'])([\s\S]*)\2$/);
-    if(quoted){
-      const content=escape(value).replaceAll("'",'&#39;');
-      return {literal,start:old.start+encoder.encode(quoted[1]).length+1,end:old.end-1,value:content};
-    }
-  }
-  return {literal,start:old?.start ?? n.at,end:old?.end ?? n.at,
-    value:value==='' || value===false ? '' : (old?'':' ')+key+(value===true?'':'="'+escape(value)+'"')};
-}
 
 const booleans=new Set('checked disabled required readonly multiple selected sortable searchable pagination novalidate sticky dot vertical block fluid backdrop enhance formnovalidate'.split(' '));
 const names={id:'ID',class:'Class',title:'标题',label:'标签',alt:'替代文本',src:'图片地址',href:'链接',variant:'外观',type:'类型',size:'尺寸',placeholder:'占位文字',name:'名称',value:'值',columns:'列数',disabled:'禁用',required:'必填','aria-label':'无障碍名称'};

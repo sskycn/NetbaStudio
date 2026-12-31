@@ -3,14 +3,18 @@ mod build;
 mod core;
 mod designer;
 mod editor;
+mod runtime;
 mod workspace;
 
-use crate::{
-    build::publish,
-    core::server::{Result as StudioResult, Studio, header_is, nonce, respond},
-    designer::openapi,
-    workspace::{projects, store},
-};
+type StudioResult<T> = Result<T, String>;
+
+pub(crate) fn nonce() -> StudioResult<String> {
+    let mut bytes = [0u8; 24];
+    getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+use crate::{build::publish, core::projects, designer::openapi, workspace::store};
 use netbaui_compiler::{
     BuildReport, BuildRequest, Project, ProjectOptions, dev_support::Preview, diagnostic, init,
 };
@@ -18,7 +22,8 @@ use serde_json::Value;
 use std::{collections::HashSet, env, path::Path, process::ExitCode};
 
 const HELP: &str = "Netba Studio · local development environment
-  netbastudio dev [--config FILE] [--reload] [--host HOST] [--port NUMBER] [--base /path/]
+  netbastudio dev [--config FILE] [--reload] [--no-studio] [--host HOST] [--port NUMBER] [--base /path/]
+  netbastudio watch [--config FILE]
   netbastudio projects DIRECTORY
   netbastudio init [directory] [--template minimal|shell|admin|workshop]
   netbastudio build | check [--deep] | test [--json]
@@ -176,7 +181,7 @@ fn run() -> Result<ExitCode, String> {
         return Err("NB5002 --reload is only valid with dev".into());
     }
     if mode.is_some() {
-        build::check_ui(&mut options)?;
+        runtime::check_ui(&mut options)?;
     }
     if matches!(mode, Some("content" | "publish")) {
         if duplicate.is_some()
@@ -200,7 +205,7 @@ fn run() -> Result<ExitCode, String> {
         {
             return Err("NB5002 Invalid upgrade options".into());
         }
-        return store::upgrade::run(options, upgrade, check, json);
+        return store::upgrade::run(options, upgrade, check, json, designer::review::migrate);
     }
     if check {
         return Err("NB5002 --check requires upgrade or openapi".into());

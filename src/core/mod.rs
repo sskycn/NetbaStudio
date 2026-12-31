@@ -1,3 +1,4 @@
+pub(crate) mod projects;
 pub(crate) mod server;
 use netbaui_compiler::{
     Project,

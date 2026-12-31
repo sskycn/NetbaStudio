@@ -1,6 +1,7 @@
 //! Locate editable spans without generating a new document. SWC may repair
 //! markup internally, so only offer ranges verified against literal source.
 //! All edits still pass through the regular staged project and review queue.
+pub(crate) use crate::workspace::files::parse;
 use crate::{
     StudioResult as Result,
     workspace::store::{Plan, Workspace, hash},
@@ -9,7 +10,6 @@ use netbaui_compiler::ProjectOptions;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use swc_html_ast::{Child, Namespace};
-use swc_html_parser::{parse_file_as_document, parser::ParserConfig};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -66,31 +66,6 @@ pub(crate) fn inspect(ws: &Workspace, body: &[u8], scan: bool) -> Result<Value> 
         value["text"] = Value::String(text);
     }
     Ok(value)
-}
-
-pub(crate) fn parse(
-    raw: &str,
-    template: bool,
-) -> Result<(
-    swc_html_ast::Document,
-    impl Fn(swc_common::BytePos) -> usize,
-)> {
-    let mut html = raw.trim_start_matches('\u{feff}');
-    if template && html.lines().next() == Some("---") {
-        let mut lines = html.split_inclusive('\n');
-        lines.next();
-        if lines.any(|line| line.trim_end() == "---") {
-            html = &html[html.len() - lines.map(str::len).sum::<usize>()..];
-        }
-    }
-    let cm = swc_common::SourceMap::default();
-    let file = cm.new_source_file(swc_common::FileName::Anon.into(), html.to_owned());
-    let tree = parse_file_as_document(&file, ParserConfig::default(), &mut vec![])
-        .map_err(|_| "无法定位页面元素")?;
-    let base = raw.len() - file.src.len();
-    let offset =
-        move |pos: swc_common::BytePos| base + pos.0.saturating_sub(file.start_pos.0) as usize;
-    Ok((tree, offset))
 }
 
 // The canvas deliberately treats slots as opaque. A portable fragment needs

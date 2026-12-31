@@ -1,6 +1,6 @@
 //! Offline upgrades replay saved mappings. No contract fetch or application edits.
 use super::{LIMIT, META, Plan, Workspace, check, hash, read};
-use crate::core::server::Result;
+use crate::StudioResult as Result;
 use netbaui_compiler::ProjectOptions;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -38,23 +38,6 @@ fn backup_path(id: &str) -> Result<String> {
         return Err("Invalid upgrade backup ID".into());
     }
     Ok(format!(".netbaui/upgrades/{id}.json"))
-}
-
-fn migrate(ws: Workspace, options: &ProjectOptions) -> Result<Plan> {
-    let pages = ws.saved().cloned().collect::<Vec<_>>();
-    if pages.is_empty() {
-        return ws.empty_plan();
-    }
-    let plan = ws.batch(pages, Vec::new(), options)?;
-    for change in &plan.changes {
-        if !matches!(change.kind, "settings" | "create" | "update") {
-            return Err(format!(
-                "Cannot upgrade {} ({}) · resolve it in Studio first",
-                change.file, change.kind
-            ));
-        }
-    }
-    Ok(plan)
 }
 
 // Capture just the owned changes. The digest also binds the snapshot to the
@@ -148,6 +131,7 @@ pub(crate) fn run(
     args: Options,
     verify: bool,
     json: bool,
+    migrate: impl FnOnce(Workspace, &ProjectOptions) -> Result<Plan>,
 ) -> Result<ExitCode> {
     if (verify && args.write) || args.write != args.expect.is_some() {
         return Err("Use --check or --write --expect HASH after reviewing the upgrade".into());

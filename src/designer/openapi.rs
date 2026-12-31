@@ -877,7 +877,7 @@ pub(crate) fn run(args: Vec<String>, options: ProjectOptions) -> ExitCode {
     };
     let result = Args::parse(args, options).and_then(|mut a| {
         if a.mode != Mode::List {
-            crate::build::check_ui(&mut a.options)?;
+            crate::runtime::check_ui(&mut a.options)?;
         }
         let mode = a.mode;
         execute(a, &mut report)?;

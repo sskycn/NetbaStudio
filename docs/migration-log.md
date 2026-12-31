@@ -33,6 +33,7 @@ The original path history was filtered into a separate Git ancestry and joined a
 `cdd12f0`. See [original commit IDs](source-history.txt). The final import tree was
 compared to the original subtree before moving files. Tests, fixtures and manuals
 were snapshotted separately. The initial public SDK commit is `6e76973`.
+The old implementation was retired at `f163d5a` after standalone checks.
 The exact SDK used by each build is recorded in Cargo.toml, Cargo.lock and the
 archive manifest. Studio uses the project feature of netbaui-compiler. The
 compiler and generated applications have no build dependency on Studio.
@@ -43,15 +44,35 @@ compiler and generated applications have no build dependency on Studio.
 | Workspace | src/workspace owns projects, managed writes, drafts, review, conflicts, history, recovery and upgrades. The SDK resolves project configuration. |
 | UI Designer | src/designer and web/workbench.js, web/studio.js and their ES modules own canvas tools, page generation, forms and OpenAPI. |
 | Editor | src/editor and the source tools in web own source ranges, code and file changes, search and reference updates. |
-| Build | src/build owns runtime verification and delivery. Core uses Project, Preview and dev_support for serialized builds, reload, logs and diagnostics. Debugging uses browser tools. |
+| Build | src/runtime.rs verifies the SDK assets. src/build owns publication and verification. Core uses Project, Preview and dev_support for serialized builds, reload, logs and diagnostics. Debugging uses browser tools. |
 | Extension | web/extension.js registers trusted bundled modules by ID. Activation receives an AbortSignal and may return a cleanup function. Current pages use document lifetimes. |
 
-These are modules in one executable. The workspace remains the common review
-and write path. Future database, server and device tools can register separate
+These are modules in one executable. Core coordinates sessions. Build can request
+an editor review. Editor consults designer route ownership on page changes.
+Designer stages edits against the workspace. Workspace owns the serialized
+model, validated source access and history without importing any of those
+callers. For offline upgrades, the launcher passes the saved-page migration
+function to the workspace. The browser uses shared UTF-8 edits from ranges.js.
+[Boundary tests](../tests/boundaries.test.mjs) check import directions and
+ES module cycles.
+
+## Future integrations
+
+NetbaDB, NetbaServer and NetbaIoT can register separate
 views behind this interface. API and binding tools can reuse the designer's
 model and review operations. Deployment belongs behind an explicit Build action.
 No external plugin loader, credentials store, database client, server management,
 device integration or new deployment service ships with this migration.
+
+## What to verify
+
+| Check | Evidence |
+| --- | --- |
+| SDK | NetbaUI project-feature Rust tests exercise a standalone consumer. The public runtime exporter runs while building the Studio kit. |
+| Data | Node tests exercise conflicts, history and recovery. The old and new executables are compared using the same UI distribution. |
+| Installed editor | The archive is unpacked into a temporary directory and the binary is invoked with an empty PATH. The fixture compiler is never shipped. |
+| Application | [The browser test](../tests/distribution.spec.mjs) compiles generated OpenAPI pages, removes the temporary workspace and serves only the saved static output with a sample API response. |
+| Editor | Playwright covers workbench, source, projects, live reload, data, inventory, purchase approvals and Fleetdesk. Performance is checked with the Chromium benchmark. |
 
 ## Compatibility and reversal
 

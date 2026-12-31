@@ -2,7 +2,7 @@
 //! switch under an OS lock. The previous manifest remains independently usable.
 use crate::{
     StudioResult as Result,
-    editor::work,
+    workspace::files,
     workspace::store::{Workspace, hash, target},
 };
 use serde::{Deserialize, Serialize};
@@ -85,8 +85,8 @@ fn load(dir: &Path, name: &str) -> Result<Index> {
     if index.records.len() > 2048
         || index.revision > 9_007_199_254_740_991
         || index.records.iter().any(|v| {
-            !work::valid(&v.entry)
-                || !work::source_file(&v.entry)
+            !files::valid(&v.entry)
+                || !files::source_file(&v.entry)
                 || v.version >= index.revision
                 || !ids.insert(v.version)
                 || v.bytes > 16 * 1024 * 1024
@@ -229,8 +229,8 @@ pub(crate) fn handle(ws: &Workspace, body: &[u8]) -> Result<Value> {
         let mut incoming = vec![];
         let mut seen = HashSet::new();
         for x in req.changes {
-            if !work::valid(&x.entry)
-                || !work::source_file(&x.entry)
+            if !files::valid(&x.entry)
+                || !files::source_file(&x.entry)
                 || !seen.insert(x.entry.clone())
                 || seen.len() > 64
             {

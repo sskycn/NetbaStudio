@@ -1,6 +1,5 @@
 import {post,node,choose,labelled,action} from './controls.js';
-import {splice,encoder,decoder} from './ranges.js';
-import {attribute} from './inspector.js';
+import {splice,encoder,decoder,attribute} from './ranges.js';
 
 import {variants} from './library.js';
 import {layoutPanel} from './layout.js';

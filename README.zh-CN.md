@@ -38,6 +38,12 @@ pnpm pack:studio
 
 `kit/` 用于开发验证。分发时使用 `artifacts/` 下的压缩包和校验文件。打包会在空 PATH 下验证四种模板、代码生成、升级检查和发布。升级 SDK 时同步更新 Cargo.toml 和 Cargo.lock，用 `node scripts/build.mjs --update-runtime` 更新并审阅运行库清单。版本、导出表和 JS/CSS 摘要不匹配时，Studio 在改动项目前中止。
 
+## 模块与扩展
+
+Core 负责本机服务和项目会话，Workspace 管理文件、配置、草稿与历史。UI Designer 负责页面设计、契约同步和变更计划。Editor 处理代码、源码范围与引用更新，Build 负责交付校验和发布。编译、监听、预览由 NetbaUI 公开 SDK 提供，调试使用浏览器开发工具。
+
+内置扩展在 web/core.js 注册，通过 web/extension.js 管理激活、取消与释放。后续 NetbaDB、NetbaServer 和 NetbaIoT 可按此入口接入独立视图，API 和数据绑定复用审阅流程，部署接在构建验证之后。当前不加载项目中的第三方插件。
+
 ## 从内置版迁移
 
 1. 关闭旧编辑器，先备份项目、.netbaui 和浏览器用户配置。保留原目录和浏览器配置，端口被占用会改变浏览器存储来源。

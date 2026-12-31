@@ -32,3 +32,19 @@ export function escape(value) {
   const entities={'&':'amp','<':'lt','>':'gt','"':'quot','{':'#123','}':'#125','@':'#64'};
   return value.replace(/[&<>"{}@]/g,c=>'&'+entities[c]+';');
 }
+
+export function attribute(n,key,value,raw){
+  const old=n.attrs[key];
+  const literal=typeof value==='string' && value && ['class','title','aria-label'].includes(key)?{node:n,key,value}:null;
+  // Preserve original case, spacing and quoting around a literal attribute.
+  if(old && typeof value==='string' && value && raw){
+    const original=decoder.decode(encoder.encode(raw).subarray(old.start,old.end));
+    const quoted=original.match(/^([^=]+=\s*)(["'])([\s\S]*)\2$/);
+    if(quoted){
+      const content=escape(value).replaceAll("'",'&#39;');
+      return {literal,start:old.start+encoder.encode(quoted[1]).length+1,end:old.end-1,value:content};
+    }
+  }
+  return {literal,start:old?.start ?? n.at,end:old?.end ?? n.at,
+    value:value==='' || value===false ? '' : (old?'':' ')+key+(value===true?'':'="'+escape(value)+'"')};
+}

@@ -2,16 +2,15 @@
 pub(crate) mod upgrade;
 
 use crate::{
-    StudioResult as Result,
-    designer::generate::{self, Document, Draft, Page, Theme},
-    nonce,
+    StudioResult as Result, nonce,
+    workspace::model::{Document, PALETTE, Page, Theme},
 };
 use netbaui_compiler::{BuildRequest, Project, ProjectOptions};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, HashMap},
     fs,
     io::{ErrorKind, Write},
     path::{Component, Path, PathBuf},
@@ -19,7 +18,7 @@ use std::{
 use tempfile::{NamedTempFile, tempdir};
 
 const META: &str = ".netbaui/studio.json";
-const STALE: &str = "项目文件已变化，请重新查看差异";
+pub(crate) const STALE: &str = "项目文件已变化，请重新查看差异";
 const LIMIT: u64 = 4 * 1024 * 1024;
 
 pub(crate) fn hash(text: &str) -> String {
@@ -33,12 +32,12 @@ pub(crate) fn hash(text: &str) -> String {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct State {
+pub(crate) struct State {
     version: u8,
-    theme: Option<Theme>,
-    pages: BTreeMap<String, Page>,
+    pub(crate) theme: Option<Theme>,
+    pub(crate) pages: BTreeMap<String, Page>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    documents: BTreeMap<String, Document>,
+    pub(crate) documents: BTreeMap<String, Document>,
     hashes: BTreeMap<String, String>,
 }
 
@@ -49,7 +48,7 @@ pub struct Workspace {
     pub layouts: String,
     pub assets: String,
     pub layout: Option<String>,
-    state: State,
+    pub(crate) state: State,
     pub(crate) revision: String,
     url: String,
 }
@@ -79,10 +78,10 @@ pub(crate) fn read(root: &Path, file: &str) -> Result<Option<String>> {
         Ok(meta)
             if meta.is_file()
                 && meta.len() <= LIMIT
-                && crate::editor::media::mime(file).is_some() =>
+                && crate::workspace::media::mime(file).is_some() =>
         {
             fs::read(path)
-                .map(|bytes| Some(crate::editor::media::encode(&bytes)))
+                .map(|bytes| Some(crate::workspace::media::encode(&bytes)))
                 .map_err(|e| e.to_string())
         }
         Ok(meta) if meta.is_file() && meta.len() <= LIMIT => fs::read_to_string(path)
@@ -246,7 +245,7 @@ impl Workspace {
     pub fn describe(&self, diagnostic: Option<&str>) -> Value {
         json!({"name":self.root.file_name().unwrap_or_default().to_string_lossy(),"url":self.url,
             "layout":self.layout,"theme":self.state.theme,"pages":self.state.pages,
-            "documents":self.state.documents,"palette":generate::PALETTE,
+            "documents":self.state.documents,"palette":PALETTE,
             "revision":self.revision,"error":diagnostic})
     }
     pub fn source(&self, file: &str) -> Result<Option<String>> {
@@ -255,60 +254,6 @@ impl Workspace {
 
     pub(crate) fn saved(&self) -> impl Iterator<Item = &Page> {
         self.state.pages.values()
-    }
-
-    pub fn plan(self, draft: Draft, options: &ProjectOptions) -> Result<Plan> {
-        if draft.revision != self.revision {
-            return Err(STALE.into());
-        }
-        if let Some(document) = draft.document {
-            if draft.page.is_some()
-                || draft.theme.is_some()
-                || !draft.linked.is_empty()
-                || draft.menu
-                || draft.attach
-            {
-                return Err("请单独审阅静态页面".into());
-            }
-            let mut ws = self;
-            let mut plan = ws.empty_plan()?;
-            let html = document.html()?;
-            let slug = &document.slug;
-            let name = format!("{}/{slug}.html", ws.pages);
-            if ws.previous(slug).is_some()
-                || ws
-                    .source(&format!("{}/{slug}/index.html", ws.pages))?
-                    .is_some()
-                || (!ws.state.documents.contains_key(slug) && ws.source(&name)?.is_some())
-            {
-                return Err("该页面已存在，请更换页面标识".into());
-            }
-            plan.managed(&mut ws, &name, html)?;
-            ws.state.documents.insert(slug.clone(), document);
-            return ws.finish(plan, options);
-        }
-        if draft.theme.is_none() && draft.page.is_none() {
-            return Err("请选择主题或页面".into());
-        }
-        for linked in &draft.linked {
-            let page = draft.page.as_ref().ok_or("同步关联页面需要当前页面")?;
-            let previous = self.previous(&linked.slug).ok_or("关联页面不存在")?;
-            if page.source_url.is_none()
-                || linked.source_url != page.source_url
-                || previous.source_url != page.source_url
-                || linked.digest != page.digest
-            {
-                return Err("只能同步同一文档下的已生成页面".into());
-            }
-        }
-        let links = draft
-            .page
-            .iter()
-            .filter(|_| draft.menu)
-            .map(|p| (p.slug.clone(), p.title.clone()))
-            .collect();
-        let pages = draft.page.into_iter().chain(draft.linked).collect();
-        self.stage(pages, links, draft.theme, draft.attach, options)
     }
 
     pub(crate) fn empty_plan(&self) -> Result<Plan> {
@@ -325,46 +270,7 @@ impl Workspace {
         })
     }
 
-    pub(crate) fn batch(
-        self,
-        pages: Vec<Page>,
-        links: Vec<(String, String)>,
-        options: &ProjectOptions,
-    ) -> Result<Plan> {
-        self.stage(pages, links, None, false, options)
-    }
-
-    fn stage(
-        mut self,
-        pages: Vec<Page>,
-        links: Vec<(String, String)>,
-        theme: Option<Theme>,
-        attach: bool,
-        options: &ProjectOptions,
-    ) -> Result<Plan> {
-        let mut plan = self.empty_plan()?;
-        if let Some(theme) = theme {
-            generate::theme(&mut self, &mut plan, &theme, attach)?;
-            self.state.theme = Some(theme);
-        }
-        let mut slugs = HashSet::new();
-        for page in &pages {
-            if !slugs.insert(&page.slug) {
-                return Err(format!("重复的页面标识 · {}", page.slug));
-            }
-            generate::page(&mut self, &mut plan, page, attach)
-                .map_err(|e| format!("{} · {e}", page.slug))?;
-        }
-        if !links.is_empty() {
-            generate::menu(&self, &mut plan, &links)?;
-        }
-        for page in pages {
-            self.state.pages.insert(page.slug.clone(), page);
-        }
-        self.finish(plan, options)
-    }
-
-    fn finish(self, mut plan: Plan, options: &ProjectOptions) -> Result<Plan> {
+    pub(crate) fn finish(self, mut plan: Plan, options: &ProjectOptions) -> Result<Plan> {
         let meta = serde_json::to_string_pretty(&self.state).map_err(|e| e.to_string())? + "\n";
         if meta.len() > LIMIT as usize {
             return Err("Studio 配置过大".into());
@@ -412,7 +318,7 @@ impl Workspace {
         .map_err(|e| format!("暂存失败 · {e}"))?;
         for (path, text) in replacements {
             let Some(text) = text else { continue };
-            let bytes = crate::editor::media::bytes(&path.to_string_lossy(), text)?;
+            let bytes = crate::workspace::media::bytes(&path.to_string_lossy(), text)?;
             fs::create_dir_all(path.parent().unwrap())
                 .and_then(|()| fs::write(path, bytes))
                 .map_err(|e| e.to_string())?;
@@ -500,7 +406,7 @@ impl Plan {
             return Ok(());
         }
         if after.len()
-            > if crate::editor::media::mime(&file).is_some() {
+            > if crate::workspace::media::mime(&file).is_some() {
                 6 * 1024 * 1024
             } else {
                 LIMIT as usize
@@ -695,7 +601,7 @@ fn replace(root: &Path, file: &str, before: Option<&str>, after: Option<&str>) -
     };
     let mut stage = NamedTempFile::new_in(path.parent().unwrap()).map_err(|e| e.to_string())?;
     stage
-        .write_all(&crate::editor::media::bytes(file, after)?)
+        .write_all(&crate::workspace::media::bytes(file, after)?)
         .map_err(|e| e.to_string())?;
     if read(root, file)?.as_deref() != before {
         return Err(STALE.into());

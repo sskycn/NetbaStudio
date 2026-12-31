@@ -1,6 +1,6 @@
 //! Source positions for declaration edits. Never print a parsed stylesheet:
 //! comments, whitespace and unrelated declarations belong to the author.
-use crate::core::server::Result;
+use crate::StudioResult as Result;
 use serde_json::{Value, json};
 use swc_common::{SourceMap, Span, Spanned};
 use swc_css_ast::{AtRule, ComponentValue, QualifiedRule, Stylesheet};

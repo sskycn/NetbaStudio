@@ -19,7 +19,7 @@ use std::{
 use tiny_http::{Header, Method, Request, Response, Server};
 
 const MAX_BODY: usize = 1024 * 1024;
-pub(crate) type Result<T> = std::result::Result<T, String>;
+use crate::{StudioResult as Result, nonce};
 
 struct Review {
     plan: store::Plan,
@@ -140,12 +140,6 @@ pub(crate) struct Studio {
     options: ProjectOptions,
     pub diagnostic: Option<netbaui_compiler::Diagnostic>,
     routes: Vec<Value>,
-}
-
-pub(crate) fn nonce() -> Result<String> {
-    let mut bytes = [0u8; 24];
-    getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 impl Studio {

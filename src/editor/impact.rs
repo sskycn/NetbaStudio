@@ -3,7 +3,7 @@
 use crate::{
     StudioResult as Result,
     editor::links::{self, Index},
-    editor::work,
+    workspace::files,
     workspace::store::Workspace,
 };
 use serde::Deserialize;
@@ -302,7 +302,7 @@ pub(crate) fn inspect(ws: &Workspace, index: &mut Index, body: &[u8]) -> Result<
                 let text = if let Some(t) = drafts.get(entry) {
                     t.clone()
                 } else {
-                    work::source(ws, entry)?.unwrap_or_default()
+                    files::source(ws, entry)?.unwrap_or_default()
                 };
                 cache.insert(entry.clone(), parse(entry, &text));
             }
