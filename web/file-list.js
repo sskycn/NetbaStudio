@@ -1,3 +1,4 @@
+import {fileIndex} from './workspace.js';
 import {node} from './controls.js';
 import {button} from './workbench-ui.js';
 import {basename,isPage} from './tabs.js';
@@ -16,7 +17,7 @@ export function fileExplorer(choose){
     const commands=node('div','row');
     commands.append(button(pane==='pages'?'新建页面':'文件',()=>newFile(pane==='pages'),'add'));
     if(pane==='files')commands.append(button('目录',()=>operation('mkdir'),'folder'),button('工程历史',projectHistory));
-    const selected=tree.files.find(f=>f.entry===selectedFile);
+    const selected=fileIndex(tree).get(selectedFile);
     if(selected && !selected.managed && (selected.dir || selected.editable || selected.mime)){
       if(isPage(selected.entry) && selected.entry!==tree.pages+'/index.html')commands.append(button('删除页面',()=>operation('remove')));
       if(/^components\/.+\.html$/.test(selected.entry))commands.append(button('删除组件',()=>operation('remove')));
@@ -39,7 +40,7 @@ export function fileExplorer(choose){
     const buttons=new Map();
     if(previous)previous.commands.replaceWith(commands);
     else items.replaceChildren(commands);
-    const known=new Set(tree.files.map(f=>f.entry));
+    const known=fileIndex(tree);
     const files=tree.files.concat(unsaved.filter(entry=>!known.has(entry)).map(entry=>({entry,editable:true})));
     for(const f of files){
       if(pane==='pages' && (f.dir || !f.entry.startsWith(tree.pages+'/') || !isPage(f.entry))) continue;

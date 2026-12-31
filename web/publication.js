@@ -1,3 +1,9 @@
+// A malformed success response cannot establish whether a write committed.
+export function receipt(result){
+  if(result?.ok!==true)throw Error('未收到有效操作回执');
+  return result;
+}
+
 // The server consumes each review ID once. A transport error cannot tell
 // us whether the server committed. Never retry apply to discover the result.
 export function writeFailure(error,phase){

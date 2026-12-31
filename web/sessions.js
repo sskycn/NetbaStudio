@@ -11,6 +11,7 @@ export async function sessions(project,browser,notify,onChange){
   const heads=()=>index.records.filter(v=>v.active);
   const read=async v=>({...v,...await post('work/drafts',{version:v.version,key:v.key})});
   function failure(e){
+    if(closed)return;
     if(!failed)notify('项目草稿存储失败 · '+e.message+'。请保存或备份当前修改。','error');
     failed=true;
   }
@@ -23,10 +24,10 @@ export async function sessions(project,browser,notify,onChange){
     }
     index=next;
     const low=next.used>=next.capacity*.8 || next.records.length>=next.limit*.8;
-    if(low && !warned)notify('项目草稿容量已使用 80% 以上，请导出或清理历史','warning');
+    if(!closed && low && !warned)notify('项目草稿容量已使用 80% 以上，请导出或清理历史','warning');
     warned=low;
     failed=false;
-    if(next.recovered)notify('项目草稿索引异常，已使用上次有效记录','warning');
+    if(!closed && next.recovered)notify('项目草稿索引异常，已使用上次有效记录','warning');
   }
   const saved=browser?.saved || {items:[]};
   try{
@@ -56,6 +57,7 @@ export async function sessions(project,browser,notify,onChange){
     }
   }catch(e){failure(e);}
   function sync(){
+    if(closed)return Promise.resolve({ok:false});
     pendingWrite=null;
     queue=queue.then(async()=>{
       try{accept(await post('work/drafts'));return {ok:true,stamp:index.stamp};}
@@ -71,6 +73,7 @@ export async function sessions(project,browser,notify,onChange){
     }
   };
   function write(tabs,active){
+    if(closed)return Promise.resolve({ok:false});
     const time=Date.now();
     browser?.write(tabs,active,session,time);
     const contents=new Map();
@@ -169,6 +172,13 @@ export async function sessions(project,browser,notify,onChange){
       if(!closed)try{channel?.postMessage({session,saved:true});}
       catch{notify('无法通知其他窗口，请手动刷新','warning');}
     },
-    close(){closed=true;channel?.close();browser?.close();}
+    close(){
+      if(!closed){
+        closed=true;
+        channel?.close();
+        queue=queue.finally(()=>browser?.close());
+      }
+      return queue;
+    }
   };
 }

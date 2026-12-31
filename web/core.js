@@ -1,6 +1,6 @@
 import {createRegistry} from './extension.js';
 
-const modules=createRegistry();
+export const modules=createRegistry();
 modules.register({id:'designer',load:()=>import('./workbench.js')});
 modules.register({id:'tools',load:()=>import('./studio.js')});
 window.addEventListener('pagehide',event=>{

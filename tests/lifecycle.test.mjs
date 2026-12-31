@@ -65,11 +65,12 @@ test('partial activation rolls back without disturbing another owner or a new ac
     return ()=>{late++;};
   }});
   const starting=host.start('late');
-  host.destroy('late');
+  const stopped=host.destroy('late');
   host.register({id:'late',activate:ctx=>{ctx.provide('draft',2);}});
-  await host.start('late');
+  const restarted=host.start('late');
+  assert.equal(host.service('draft'),undefined);
   gate.resolve();
-  await starting;
+  await Promise.all([starting,stopped,restarted]);
   assert.equal(late,1);
   assert.equal(host.service('draft'),2);
   host.destroy();
@@ -128,4 +129,124 @@ test('stale errors cannot replace selection, failed reads retry, old generations
   assert.deepEqual(selected,[['cached',undefined],['a','latest']]);
   assert.match(writeFailure(Error('offline'),'applying'),/结果未知/);
   assert.match(writeFailure(Error('offline'),'committed'),/已写入/);
+});
+
+test('an obsolete read failure retries the latest generation, bounded like successful stale reads',async()=>{
+  for(const reject of [true,false]){
+    const errors=[],results=[];
+    let reads=0;
+    const nav=fileNavigation(new Map(),async()=>{
+      reads++;
+      if(reads===1){
+        nav.invalidate();
+        if(reject)throw Error('old');
+      }
+      return reads;
+    },(_,v)=>results.push(v),e=>errors.push(e.message));
+    await nav.open('a');
+    assert.deepEqual(results,[2]);
+    assert.deepEqual(errors,[]);
+    let tries=0;
+    const churn=fileNavigation(new Map(),async()=>{
+      if(++tries<6)churn.invalidate();
+      if(reject)throw Error('obsolete');
+      return tries;
+    },()=>assert.fail('stale read'),e=>errors.push(e.message));
+    await churn.open('b');
+    assert.equal(tries,3);
+    assert.match(errors[0],/工作区版本/);
+  }
+});
+
+test('a newer click cancels the retry of an obsolete failure',async()=>{
+  const gate=Promise.withResolvers(),selected=[],errors=[];
+  let count=0;
+  const nav=fileNavigation(new Map(),async entry=>{
+    if(entry==='a' && ++count===1)return gate.promise;
+    return entry;
+  },entry=>selected.push(entry),e=>errors.push(e));
+  const first=nav.open('a');
+  nav.invalidate();
+  await nav.open('b');
+  gate.reject(Error('old'));
+  await first;
+  assert.equal(count,1);
+  assert.deepEqual(selected,['b']);
+  assert.deepEqual(errors,[]);
+});
+
+test('failed refresh across a write waits for resume and retains the requested redraw',async()=>{
+  const gate=Promise.withResolvers(),errors=[],views=[];
+  let blocked=false,count=0;
+  const refresh=workspaceRefresh({tabs:new Map(),blocked:()=>blocked,
+    load:async()=>++count===1?gate.promise:{tree:{revision:'v'},project:{revision:'v'},synced:true},
+    commit:(_,redraw)=>views.push(redraw),fail:e=>errors.push(e)});
+  const request=refresh.request(true);
+  blocked=true;
+  refresh.invalidate();
+  gate.reject(Error('stale'));
+  await new Promise(resolve=>setImmediate(resolve));
+  blocked=false;
+  refresh.resume();
+  assert.equal(await request,true);
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(views,[true]);
+});
+
+test('restart waits for reverse-order async teardown, despite isolated failures and overlapping stops',async()=>{
+  const gate=Promise.withResolvers(),events=[];
+  const host=createRegistry(e=>events.push(e.message));
+  let n=0;
+  host.register({id:'tool',activate(ctx){
+    const generation=++n;
+    events.push('start'+generation);
+    ctx.own(()=>events.push('last'+generation));
+    ctx.command('tool.run',()=>generation);
+    ctx.provide('tool.api',generation);
+    ctx.on('ping',()=>events.push('ping'+generation));
+    ctx.menu('tool.open',{command:'tool.run'});
+    ctx.panel('tool.panel',{title:'Tool'});
+    return async()=>{
+      await gate.promise;
+      events.push('end'+generation);
+      if(generation===1)throw Error('shutdown');
+    };
+  }});
+  await host.start('tool');
+  const stopped=host.stop('tool');
+  const again=host.stop('tool');
+  const started=host.start('tool');
+  await Promise.resolve();
+  host.emit('ping');
+  assert.deepEqual(events,['start1']);
+  assert.deepEqual(host.list('panel'),[]);
+  assert.throws(()=>host.execute('tool.run'));
+  gate.resolve();
+  await Promise.all([started,stopped,again]);
+  host.emit('ping');
+  assert.deepEqual(events,['start1','end1','shutdown','last1','start2','ping2']);
+  assert.equal(host.execute('tool.run'),2);
+  await host.destroy();
+  assert.deepEqual(events.slice(-2),['end2','last2']);
+  assert.deepEqual(host.list('menu'),[]);
+});
+
+test('failed activation waits for rollback while other modules keep running',async()=>{
+  const gate=Promise.withResolvers(),host=createRegistry(),events=[];
+  host.register({id:'core',activate(ctx){ctx.command('ok',()=>true);}});
+  await host.start('core');
+  host.register({id:'broken',activate(ctx){
+    ctx.provide('temp',true);
+    ctx.own(async()=>{await gate.promise;events.push('released');});
+    throw Error('startup');
+  }});
+  const failed=assert.rejects(host.start('broken'),/startup/).then(()=>events.push('rejected'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(host.service('temp'),undefined);
+  assert.deepEqual(events,[]);
+  assert.equal(host.execute('ok'),true);
+  gate.resolve();
+  await failed;
+  assert.deepEqual(events,['released','rejected']);
+  await host.destroy();
 });

@@ -1,22 +1,24 @@
 import {fileExplorer} from './file-list.js';
-import {buildProject,reviewDetails,reportBuild} from './build.js';
-import {icon,button,field,compare,external} from './workbench-ui.js';
+import {buildProject,reportBuild} from './build.js';
+import {icon,button,field,external} from './workbench-ui.js';
 import {tabStrip,openTab,dirty,basename,isPage} from './tabs.js';
 import {assetCache} from './asset-cache.js';
 import {searchWorkspace} from './search.js';
 import {runDiagnostics} from './work-diagnostics.js';
 import {restoreVersion} from './draft-versions.js';
 import {runtimePreview} from './runtime-preview.js';
-import {fileNavigation,workspaceRefresh,conflictStatus} from './workspace.js';
-import {publishTabs,writeFailure} from './publication.js';
+import {fileNavigation,workspaceRefresh,conflictStatus,fileIndex} from './workspace.js';
+import {saveFlow} from './save.js';
+import {conflictResolver} from './conflicts.js';
+import {projectOperations} from './project-operations.js';
 import {node, labelled, choose, post, observeLayout} from './controls.js';
 import {encoder,decoder,normalize,rawOffset,typed,splice,escape} from './ranges.js';
-import {indexStyles} from './styles.js';
+import {previewCoordinator} from './preview-coordinator.js';
 import {canvas,previewExample} from './canvas.js';
 import {library,pageTemplate,controller} from './library.js';
 
 import {sessions} from './sessions.js';
-import {draftStore,changes,mergeBlocks} from './drafts.js';
+import {draftStore,changes} from './drafts.js';
 
 const $=id=>document.getElementById(id);
 export async function activate(context){
@@ -31,7 +33,8 @@ export async function activate(context){
   const narrow=()=>innerWidth<=850;
   let project,tree,current,documentTab,storageKey,mode='design',pane='library',selectedFile;
   let layout={width:1280,height:800,zoom:'0',left:244,right:272,edges:false};
-  let busy=false,version=0,scanTimer,draftTimer,drafts;
+  let busy=false,draftTimer,drafts;
+  const state=()=>({tree,project,current,documentTab,selectedFile,drafts,busy,mode,pane,layout,storageKey});
   let restoring=true,paint,loading;
   function paintSource(){
     if(code.hidden)return;
@@ -44,6 +47,7 @@ export async function activate(context){
   }
   let errors=0,warnings=0;
   function notice(msg,level='info'){
+    if(signal.aborted)return;
     $('status').textContent=msg;
     if(level==='info') return;
     if(level==='error') errors++;
@@ -181,59 +185,7 @@ export async function activate(context){
   });
   const runtime=runtimePreview({documentTab:()=>documentTab,current:()=>current,mode:()=>mode,
     tabs,activate:activateTab,jump,switchMode,dataEditor,notice,fail,signal});
-  let pendingPreview,pendingScan;
-  function scan(delay=0){
-    if(signal.aborted)return;
-    const id=++version;
-    pendingPreview?.abort();
-    pendingScan?.abort();
-    pendingPreview=null;
-    art.invalidate();
-    clearTimeout(scanTimer);
-    const t=documentTab;
-    if(mode==='preview' && t){
-      art.show(null);
-      pendingPreview=new AbortController();
-      runtime.render({t,signal:pendingPreview.signal,changed,tree,project,layout,fit}).catch(e=>{if(id===version)fail(e);});
-      return;
-    }
-    if(!t || mode==='code'){
-      art.show(null);
-      return;
-    }
-    const render=async()=>{
-      if(id!==version)return;
-      try{
-        pendingScan=new AbortController();
-        const {entry,text}=t;
-        const data=t.parsed?.text===text?t.parsed.data:await post('work/scan',{entry,text},pendingScan.signal);
-        if(id!==version) return;
-        data.key=storageKey;
-        data.entry=entry;
-        data.source=(sheet,offset)=>{
-          if(t.text!==text)return;
-          const css=tabs.get(sheet.entry);
-          if(sheet.entry && css && css.text!==sheet.text)return;
-          const bytes=encoder.encode(sheet.text);
-          const line=normalize((sheet.entry?'':decoder.decode(encoder.encode(text).subarray(0,sheet.start)))+decoder.decode(bytes.subarray(0,offset))).split('\n').length;
-          jump(sheet.entry || entry,line);
-        };
-        await indexStyles(data,href=>asset(href,'sheet'),notice);
-        if(id!==version)return;
-        t.parsed={text,data};
-        art.show(data,text,t.pos,mode==='preview' || current!==t || t.managed);
-        if(t.reveal!=null){
-          art.locate(t.reveal);
-          delete t.reveal;
-        }
-        if(data.blocked)notice('存在不完整标签，请在源码模式中修正','warning');
-      }catch(e){if(id===version) fail(e);}
-    };
-    // Let visual changes publish their rebased spans before dispatch. Start
-    // the next parse ahead of the project journal's queued write.
-    if(delay)scanTimer=setTimeout(render,delay);
-    else queueMicrotask(render);
-  }
+  const scan=previewCoordinator({signal,state,art,runtime,changed,tabs,asset,jump,fit,notice,fail});
   function switchMode(next){
     if(!documentTab && current) next='code';
     if(current && current!==documentTab && next==='design') next='split';
@@ -484,10 +436,10 @@ export async function activate(context){
     remember();
   };
   function selectedDir(){
-    return tree.files.find(f=>f.entry===selectedFile)?.dir?selectedFile+'/':(selectedFile?.slice(0,selectedFile.lastIndexOf('/')+1) || '');
+    return fileIndex(tree).get(selectedFile)?.dir?selectedFile+'/':(selectedFile?.slice(0,selectedFile.lastIndexOf('/')+1) || '');
   }
   async function newFile(page=false){
-    if(!tree || busy)return;
+    if(!tree || busy || signal.aborted)return;
     const path=field((page || pane!=='files'?tree.pages+'/':selectedDir())+'untitled.html');
     const template=choose('模板',{'blank':'空白页面','home':'响应式首页','empty':'空白文件'},'blank',()=>{});
     const ok=await ask('新建文件',[labelled('相对路径',path),labelled('模板',template),node('p','','相对于 '+project.src+'，支持 HTML、NBHTML、CSS、JS 和 TS。')],'新建');
@@ -495,7 +447,7 @@ export async function activate(context){
     const entry=path.value.trim();
     if(!/^[^\\:?#<>|"*]+$/.test(entry) || entry.split('/').some(p=>!p || p.startsWith('.')) ||
       (!isPage(entry) && !/\.(?:css|m?[jt]s)$/i.test(entry))) return notice('文件路径或扩展名无效','error');
-    if(tabs.has(entry) || tree.files.some(f=>f.entry===entry))return notice('文件已存在','error');
+    if(tabs.has(entry) || fileIndex(tree).has(entry))return notice('文件已存在','error');
     const text=isPage(entry) && template.value!=='empty'?pageTemplate(template.value==='home'):'';
     const t=createTab(entry,null,{text,digest:null});
     if(isPage(entry))mode='design';
@@ -504,56 +456,6 @@ export async function activate(context){
   }
   $('new').onclick=()=>newFile();
   $('start').onclick=()=>newFile(true);
-  async function resolveConflict(t,peer){
-    const before=t.text;
-    const data=peer?await drafts.read(peer):tree.files.some(f=>f.entry===t.entry)?await post('work/read',{entry:t.entry}):null;
-    if(current!==t || t.text!==before)return;
-    const parts=data && !t.managed && (!peer || data.digest===t.digest)
-      ?mergeBlocks(t.base,t.text,data.text):[{ours:t.text,theirs:data?.text || '',at:0}];
-    const conflicts=parts.filter(p=>typeof p!=='string');
-    const contents=[];
-    function region(value,label){
-      const input=node('textarea','');
-      input.value=value;
-      input.setAttribute('aria-label',label);
-      contents.push(input);
-      return input;
-    }
-    const read=(value,input)=>typed(value,input.value,t.text.match(/\r\n?|\n/)?.[0] || '\n');
-    let result;
-    if(!conflicts.length){
-      contents.push(node('p','','已合并独立修改，请核对下方结果再保存。'),compare(data?.text,t.text));
-      const text=parts.join(''),field=region(text,'合并结果');
-      result=()=>read(text,field);
-    }else{
-      contents.push(node('p','','其余更改已自动合并。左侧为当前草稿，右侧为'+(peer?'另一窗口的草稿。':'磁盘版本。')));
-      for(const [i,part] of conflicts.entries()){
-        contents.push(node('h3','','冲突 '+(i+1)+' · 原文件第 '+normalize(t.base.slice(0,part.at)).split('\n').length+' 行'),compare(part.ours,part.theirs));
-        const field=region(part.ours,'合并结果 '+(i+1));
-        let exact=part.ours;
-        contents.push(button('使用当前',()=>{field.value=exact=part.ours;}),button('使用对方',()=>{field.value=exact=part.theirs;}));
-        part.value=()=>read(exact,field);
-      }
-      result=()=>parts.map(p=>typeof p==='string'?p:p.value()).join('');
-    }
-    const ok=await ask('处理冲突 · '+t.entry,contents,data?.managed?'关闭':'保留合并结果',peer?[]:[['reload','放弃草稿并重新载入']],true);
-    if(!ok || (data?.managed && ok==='yes') || t!==current || t.text!==before || tabs.get(t.entry)!==t)return;
-    if(peer){
-      drafts.acknowledge(peer);
-      modify(result());
-    }else{
-      editsHistory.forget(t);
-      if(ok==='reload' && !data){tabs.delete(t.entry);activateTab([...tabs.values()].at(-1));persist();return;}
-      t.digest=data?.digest ?? null;
-      t.base=data?.text ?? '';
-      t.managed=!!data?.managed;
-      t.conflict=false;
-      if(ok==='reload')t.text=t.base;
-      else modify(result());
-    }
-    activateTab(t);
-    persist();
-  }
   async function snapshot(watch){
     const tree=await post('work/tree',{watch},signal);
     const project=await post('state',{},signal);
@@ -570,14 +472,15 @@ export async function activate(context){
       return next;
     },
     commit(next,redraw){
+      const changedProject=tree.revision!==next.tree.revision;
       tree=next.tree;
       project=next.project;
       navigation.invalidate();
-      clearAssets();
+      if(redraw || changedProject)clearAssets();
       conflictStatus(tree,tabs,notice);
       drawTabs(false);
       updateLive();
-      if(redraw){explorer();scan();}
+      if(redraw || changedProject){explorer();scan();}
     }
   });
   const refresh=refreshes.request;
@@ -592,101 +495,20 @@ export async function activate(context){
   window.addEventListener('focus',()=>{if(!document.hasFocus() || document.activeElement===$('canvas'))return; refresh();},{signal});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();else persist();},{signal});
   const report=result=>reportBuild(result,notice,locationButton);
-  async function review(operation,proposal){
-    if(busy || signal.aborted)return;
-    art.finish();
-    const assetOnly=['asset','assets'].includes(operation?.kind);
-    const pending=assetOnly?[]:changed();
-    if(operation && pending.length)return notice('请先保存所有草稿','warning');
-    if(!proposal && !operation && !pending.length)return;
-    if(proposal && pending.length)throw Error('请先保存其他草稿，再联合生成');
-    const conflict=pending.find(t=>t.conflict);
-    if(conflict){activateTab(conflict);return resolveConflict(conflict);}
-    const edits=proposal?proposal.files.map(({entry,file,text})=>({entry,digest:file?.digest ?? null,text})):pending.map(({entry,digest,text})=>({entry,digest,text}));
-    const submitted=new Map(pending.map(t=>[t.entry,t]));
-    const unchanged=()=>proposal?!changed().length:pending.length===changed().length && edits.every(e=>{
-      const t=tabs.get(e.entry);
-      return t && submitted.get(e.entry)===t && !t.conflict && t.text===e.text && t.digest===e.digest;
-    });
-    let phase='review';
-    setBusy(true);
-    try{
-      const written=await persist();
-      const sync=await drafts.sync();
-      if(!sync.ok)throw new Error('未能核实草稿版本，已阻止写入。请重试或导出草稿。');
-      if(written?.ok===false)throw new Error('草稿未能同步，请导出备份或清理空间后重试');
-      const shared=pending.find(t=>drafts.peer(t.entry));
-      if(shared){activateTab(shared);return await resolveConflict(shared,drafts.peer(shared.entry));}
-      const plan=await post('work/plan',{revision:tree.revision,edits,operation,retire:proposal?.retire,version:proposal?.version,draftStamp:sync.stamp});
-      if((proposal || ['remove','restore'].includes(operation?.kind)) && plan.changes.some(c=>drafts.peer(c.file.slice(project.src.length+1))))throw Error('涉及其他窗口草稿，请比较后再保存');
-      if(!plan.changes.length && !plan.folders?.length)return notice('内容没有变化');
-      const info=reviewDetails(plan,project,proposal);
-      if(!await ask('审阅变更',info,'确认写入并构建',[],true))return;
-      if(!assetOnly && !unchanged()) throw new Error('草稿已改变，请重新审阅');
-      const verified=await drafts.sync();
-      if(!assetOnly && !unchanged())throw new Error('草稿已改变，请重新审阅');
-      if(!verified.ok || verified.stamp!==sync.stamp)throw new Error('未能确认相同草稿版本，请刷新后重新审阅');
-      if(pending.some(t=>drafts.peer(t.entry)))throw new Error('其他窗口新增了草稿，请比较后再保存');
-      if(signal.aborted)return;
-      phase='applying';
-      const result=await post('apply',{id:plan.id});
-      phase='committed';
+  const resolveConflict=conflictResolver({state,tabs,signal,ask,editsHistory,activateTab,modify,persist,notice,refresh});
+  const review=saveFlow({context,state,tabs,changed,persist,setBusy,refresh,ask,activateTab,resolveConflict,
+    finish:()=>art.finish(),editsHistory,report,notice,fail,explorer,published(operation,proposal){
       navigation.invalidate();
-      report(result);
-      publishTabs({plan,result,operation,proposal,src:project.src,tabs,history:editsHistory,submitted});
+      clearAssets();
       if(current && !tabs.has(current.entry) || documentTab && !tabs.has(documentTab.entry)){
         activateTab(tabs.get(current?.entry) || [...tabs.values()].at(-1));
       }else if(current && (operation || proposal) && code.value!==normalize(current.text)){
         code.value=current.text;
         paintSource();
       }
-      drafts.published();
-      context.emit('workspace.published',{entries:plan.changes.map(c=>c.file)});
       selectedFile=operation?.to || current?.entry;
-      if((await persist())?.ok===false)throw Error('草稿未同步，请保留当前窗口并备份');
-    }catch(e){
-      if(phase==='applying' && !e.rejected)for(const t of pending)t.conflict=true;
-      fail({message:writeFailure(e,phase),diagnostic:e.diagnostic});
-    }finally{
-      setBusy(false);
-      const synced=await refresh(!!operation || !!proposal || mode==='preview');
-      if(!synced && phase==='committed')notice('已写入项目，工作区同步失败。请刷新核对，不要重复提交。','error');
-      if(!operation && !proposal && pane!=='library')explorer();
-    }
-  }
-  function historyLabel(record){
-    return (record.interrupted?'未完成 · ':'')+new Date(Number(record.id.split('-')[0])).toLocaleString()+' · '+record.files.length+' 项 · '+(record.files[0] || '目录');
-  }
-  async function projectHistory(){
-    try{
-      const records=await post('work/history');
-      if(!records.length)return notice('还没有工程历史');
-      const list=node('select','');
-      for(const item of records)list.add(new Option(historyLabel(item),item.id));
-      const files=node('pre','');
-      list.onchange=()=>{files.textContent=records[list.selectedIndex].files.join('\n');};
-      list.onchange();
-      if(await ask('工程历史',[labelled('恢复到操作前',list),files,node('p','','只撤销选中的操作。后续手写修改和其他窗口草稿会阻止覆盖。')],'审阅恢复')){
-        return review({kind:'restore',id:list.value});
-      }
-    }catch(e){fail(e);}
-  }
-  async function operation(kind){
-    const from=selectedFile;
-    if(kind==='remove'){
-      try{
-        const owners=(await post('work/uses'))[from];
-        if(owners?.length)throw Error('文件仍由以下文件引用 · '+owners.join('、'));
-        const file=await post('work/read',{entry:from});
-        return review({kind:'remove',entry:from,digest:file.digest});
-      }catch(e){return fail(e);}
-    }
-    const path=field(kind==='mkdir'?selectedDir()+'new-folder':from);
-    const label=({mkdir:'新建目录',copy:'复制',move:'移动',rename:'重命名'})[kind];
-    if(!await ask(label,[labelled('目标路径',path),node('p','','相对于 '+project.src+'。可确定的静态引用将列入同一份审阅。')],'审阅'))return;
-    const to=path.value.trim();
-    return review(kind==='mkdir'?{kind,to}:{kind:kind==='rename'?'move':kind,from,to});
-  }
+    }});
+  const {projectHistory,operation}=projectOperations({state,selectedDir,ask,review,notice,fail,signal});
   function save(){return context.execute('designer.save');}
   context.command('designer.save',()=>review().catch(fail));
   $('save').onclick=save;
@@ -720,13 +542,13 @@ export async function activate(context){
       drawTabs(false);
       if(saved)refresh(true);
     });
-    if(signal.aborted){drafts.close();return;}
+    if(signal.aborted){await drafts.close();return;}
     saved=drafts.saved ?? saved;
     if(narrow())layout.hideleft=layout.hideright=true;
     layoutView();
     if(saved){
       for(const item of saved.items){
-        const file=tree.files.find(f=>f.entry===item.entry);
+        const file=fileIndex(tree).get(item.entry);
         if(!file && item.text==null) continue;
         let data;
         if(file)try{data=await post('work/read',{entry:item.entry},signal);}
@@ -795,9 +617,9 @@ export async function activate(context){
       const result=await tools.extract({n,source,model,ask,field,relative,key:storageKey});
       if(!result || t!==current || before!==t.text)return;
       const {entry,markup,template}=result;
-      if(tree.files.some(f=>f.entry===entry) || tabs.has(entry))throw new Error('组件文件已存在');
+      if(fileIndex(tree).has(entry) || tabs.has(entry))throw new Error('组件文件已存在');
       const text=splice(before,[{start:n.start,end:n.end,value:markup}]);
-      const exists=p=>tabs.has(p) || tree.files.some(f=>f.entry===p);
+      const exists=p=>tabs.has(p) || fileIndex(tree).has(p);
       const controller=t.entry+'.data.js',bundle=entry+'.bindings.json';
       if(exists(bundle))throw Error('已有同名组件绑定，请先核对');
       const create=[];
@@ -837,7 +659,7 @@ export async function activate(context){
     try{
       const {instance}=await import('./components.js');
       const pack=entry+'.bindings.json';
-      const data=!n && (tabs.get(pack) || tree.files.some(f=>f.entry===pack) && await post('work/read',{entry:pack}));
+      const data=!n && (tabs.get(pack) || fileIndex(tree).has(pack) && await post('work/read',{entry:pack}));
       if(data?.conflict)throw Error('请先解决组件绑定冲突');
       const unit=data?JSON.parse(data.text):null;
       const result=await instance({t,n,cmd,entry,unit,ask,field,relative,openFile,tabs,project,key:storageKey});
@@ -910,16 +732,14 @@ export async function activate(context){
     document.body.inert=true;
     navigation.cancel();
     refreshes.dispose();
-    version++;
-    clearTimeout(scanTimer);
     clearTimeout(draftTimer);
-    pendingPreview?.abort();
-    pendingScan?.abort();
+    $('tabs').replaceChildren();
+    $('items').replaceChildren();
     mediaSession?.abort();
-    drafts?.close();
     clearAssets();
     $('runtime').replaceChildren();
     if(modal.open)modal.close('');
+    return drafts?.close();
   });
   // Restore drafts before making the page interactive.
   await start();

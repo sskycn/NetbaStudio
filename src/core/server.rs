@@ -448,6 +448,22 @@ impl Studio {
                             "/file-list.js" => {
                                 ("text/javascript", include_bytes!("../../web/file-list.js"))
                             }
+                            "/save.js" => ("text/javascript", include_bytes!("../../web/save.js")),
+                            "/project-operations.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/project-operations.js"),
+                            ),
+                            "/conflicts.js" => {
+                                ("text/javascript", include_bytes!("../../web/conflicts.js"))
+                            }
+                            "/project-review.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/project-review.js"),
+                            ),
+                            "/preview-coordinator.js" => (
+                                "text/javascript",
+                                include_bytes!("../../web/preview-coordinator.js"),
+                            ),
                             "/core.js" => ("text/javascript", include_bytes!("../../web/core.js")),
                             "/extension.js" => {
                                 ("text/javascript", include_bytes!("../../web/extension.js"))

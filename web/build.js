@@ -1,3 +1,4 @@
+import {receipt} from './publication.js';
 import {node,post} from './controls.js';
 import {compare} from './workbench-ui.js';
 const $=id=>document.getElementById(id);
@@ -30,12 +31,17 @@ export async function buildProject({busy,setBusy,changed,ask,report,fail,refresh
   let built=false;
   try{
     $('output').hidden=false;
-    const result=await post('work/build',{},signal);
+    const result=receipt(await post('work/build',{},signal));
     built=true;
     report(result);
-  }catch(e){fail(e);}finally{
-    setBusy(false);
-    const synced=await refresh(preview());
-    if(built && !synced)notice('构建已完成，工作区同步失败，请刷新','error');
+  }catch(e){
+    if(!signal.aborted)fail(built?Error('构建已完成，结果显示失败 · '+e.message):
+      e.rejected?e:Error('构建结果未知，请刷新核对 · '+e.message));
+  }finally{
+    if(!signal.aborted){
+      setBusy(false);
+      const synced=await refresh(preview());
+      if(!signal.aborted && built && !synced)notice('构建已完成，工作区同步失败，请刷新','error');
+    }
   }
 }

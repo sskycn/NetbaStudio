@@ -236,3 +236,110 @@ test('failed temporary preview retires old links and does not change the draft',
     expect(readFileSync(path,'utf8')).toBe(source);
   },'minimal');
 });
+
+test('a read rejected after a completed tree refresh retries once with the fresh file',async({page})=>{
+  await workspace(async (studio,app,cwd)=>{
+    const path=join(cwd,'src/pages/delayed.html');
+    writeFileSync(path,'<p>old</p>');
+    await bench(page,studio);
+    const gate=Promise.withResolvers(),held=Promise.withResolvers();
+    let reads=0;
+    await page.route('**/work/read',async route=>{
+      if(route.request().postDataJSON().entry==='pages/delayed.html' && ++reads===1){
+        held.resolve();
+        await gate.promise;
+        return route.fulfill(failure);
+      }
+      return route.continue();
+    });
+    await file(page,'delayed').click();
+    await held.promise;
+    writeFileSync(path,'<p>fresh</p>');
+    writeFileSync(join(cwd,'src/pages/marker.html'),'<p>marker</p>');
+    await page.locator('#refresh').click();
+    await expect(file(page,'marker')).toBeVisible();
+    gate.resolve();
+    await expect(page.locator('#tabs .current')).toContainText('delayed.html');
+    await expect(page.locator('#code')).toHaveValue('<p>fresh</p>');
+    expect(reads).toBe(2);
+    await expect(page.locator('#log')).not.toContainText('test sync error');
+  },'minimal');
+});
+
+test('reload cannot discard a draft if disk changes while the comparison is open',async({page})=>{
+  await workspace(async(studio,app,cwd)=>{
+    const path=join(cwd,'src/pages/index.html');
+    await bench(page,studio);
+    await page.locator('[data-mode=code]').click();
+    const ours=readFileSync(path,'utf8')+'<!-- local -->';
+    await page.locator('#code').fill(ours);
+    writeFileSync(path,'<p>first</p>');
+    await page.locator('#refresh').click();
+    await page.locator('#conflict button').click();
+    const reload=page.getByRole('button',{name:'放弃草稿并重新载入'});
+    await expect(reload).toBeVisible();
+    writeFileSync(path,'<p>second</p>');
+    await reload.click();
+    await expect(page.locator('#log')).toContainText('再次变化');
+    await expect(page.locator('#code')).toHaveValue(ours);
+    await expect(page.locator('#conflict')).toBeVisible();
+    expect(readFileSync(path,'utf8')).toBe('<p>second</p>');
+  },'minimal');
+});
+
+test('an incomplete success receipt cannot clear edits or repeat the save',async({page})=>{
+  await workspace(async(studio,app,cwd)=>{
+    const path=join(cwd,'src/pages/index.html');
+    await bench(page,studio);
+    await page.locator('[data-mode=code]').click();
+    const ours=readFileSync(path,'utf8')+'<!-- local -->';
+    await page.locator('#code').fill(ours);
+    let count=0;
+    await page.route('**/apply',async route=>{
+      count++;
+      await route.fetch();
+      await route.fulfill({json:{}});
+    });
+    await page.locator('#save').click();
+    await page.locator('#actions .primary').click();
+    await expect(page.locator('#log')).toContainText('写入结果未知');
+    await expect(page.locator('#conflict')).toBeVisible();
+    await expect(page.locator('#code')).toHaveValue(ours);
+    expect(readFileSync(path,'utf8')).toBe(ours);
+    expect(count).toBe(1);
+  },'minimal');
+});
+
+test('a companion module can use the live designer and survive its awaited restart',async({page})=>{
+  await workspace(async studio=>{
+    await bench(page,studio);
+    await page.locator('[data-mode=code]').click();
+    const code=page.locator('#code');
+    const edited=(await code.inputValue())+'<!-- keep through stop -->';
+    await code.fill(edited);
+    const result=await page.evaluate(async()=>{
+      const {modules}=await import('./core.js');
+      const events=[];
+      modules.register({id:'companion',activate(ctx){
+        ctx.command('companion.open',()=>ctx.service('designer.workspace')?.active());
+        ctx.on('workspace.published',event=>events.push(event.entries));
+        ctx.panel('companion.panel',{title:'Test'});
+      }});
+      await modules.start('companion');
+      const before=modules.execute('companion.open');
+      const stopping=modules.stop('designer');
+      const absent=modules.execute('companion.open')==null;
+      await Promise.all([stopping,modules.start('designer')]);
+      const after=modules.execute('companion.open');
+      const panels=modules.list('panel').map(p=>p.id).sort();
+      await modules.destroy('companion');
+      return {before,absent,after,panels,remaining:modules.list('panel').map(p=>p.id),events};
+    });
+    expect(result).toEqual({before:'pages/index.html',absent:true,after:'pages/index.html',
+      panels:['companion.panel','designer.canvas'],remaining:['designer.canvas'],events:[]});
+    await expect(code).toHaveValue(edited);
+    await expect(page.locator('#tabs .tab')).toHaveCount(1);
+    await expect(page.locator('.projection')).toHaveCount(1);
+    await expect(page.locator('#save')).toBeEnabled();
+  },'minimal');
+});

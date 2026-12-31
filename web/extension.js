@@ -9,55 +9,99 @@ export function createRegistry(onError=(error,id)=>console.error(id,error)){
     }
     modules.set(id,{activate,load});
   }
+  // An id stays reserved until activation, async cleanup and any outstanding
+  // command/event handlers from its previous generation have settled.
+  const stopping=new Map();
+  function report(error,id){
+    try{onError(error,id);}catch(failure){console.error(id,failure);}
+  }
   function guarded(id,fn){
     try{
       const result=fn();
-      if(result?.then)return result.catch(error=>onError(error,id));
-    }catch(error){onError(error,id);}
+      if(result?.then)return Promise.resolve(result).catch(error=>report(error,id));
+    }catch(error){report(error,id);}
+  }
+  function track(owner,result){
+    if(result?.then){
+      const job=Promise.resolve(result);
+      owner.jobs.add(job);
+      const done=()=>owner.jobs.delete(job);
+      job.then(done,done);
+    }
+    return result;
   }
   function stop(id){
     if(id===undefined){
-      for(const key of [...active.keys()].reverse())stop(key);
-      return;
+      const ids=new Set([...stopping.keys(),...active.keys()]);
+      return Promise.all([...ids].reverse().map(stop)).then(()=>{});
     }
-    const instance=active.get(id);
-    if(!instance)return;
+    const owner=active.get(id);
+    if(!owner)return stopping.get(id) || Promise.resolve();
+    const finished=Promise.withResolvers();
+    stopping.set(id,finished.promise);
     active.delete(id);
-    instance.controller.abort();
-    for(const cleanup of [...instance.resources].reverse())guarded(id,cleanup);
-    instance.resources.clear();
+    owner.controller.abort();
+    // Contributions disappear synchronously even when cleanup is slow.
+    for(const remove of owner.withdraw)remove();
+    owner.withdraw.clear();
+    async function release(){
+      if(owner.starting)await owner.ready.promise;
+      for(const cleanup of [...owner.resources].reverse()){
+        owner.resources.delete(cleanup);
+        const done=guarded(id,cleanup);
+        if(done)await done;
+      }
+      while(owner.jobs.size)await Promise.allSettled([...owner.jobs]);
+      if(stopping.get(id)===finished.promise)stopping.delete(id);
+    }
+    release().then(finished.resolve,finished.reject);
+    return finished.promise;
   }
   function destroy(id){
     if(id===undefined)modules.clear();
     else modules.delete(id);
-    stop(id);
+    return stop(id);
   }
   function emit(name,data){
-    for(const {owner,handler} of [...listeners.get(name) || []]){
-      if(!owner.controller.signal.aborted)guarded(owner.id,()=>handler(data));
+    const pending=[];
+    for(const listener of [...listeners.get(name) || []]){
+      const {owner,handler}=listener;
+      if(owner.controller.signal.aborted || !listeners.get(name)?.has(listener))continue;
+      const job=track(owner,guarded(owner.id,()=>handler(data)));
+      if(job)pending.push(job);
     }
+    return Promise.all(pending).then(()=>{});
   }
   function execute(name,...args){
     const command=items.command.get(name);
     if(!command)throw Error('Unknown Studio command: '+name);
-    return command.value(...args);
+    return track(command.owner,command.value(...args));
   }
   const service=name=>items.service.get(name)?.value;
-  const list=kind=>[...items[kind]].map(([id,{owner,value}])=>({id,module:owner.id,value}));
+  function list(kind){
+    if(!Object.hasOwn(items,kind))throw Error('Unknown contribution kind: '+kind);
+    return [...items[kind]].map(([id,{owner,value}])=>({id,module:owner.id,value}));
+  }
   async function start(id){
     if(active.has(id))throw Error('Studio module already active: '+id);
     const module=modules.get(id);
     if(!module)throw Error('Unknown Studio module: '+id);
-    const instance={id,controller:new AbortController(),resources:new Set()};
+    const previous=stopping.get(id);
+    const instance={id,controller:new AbortController(),resources:new Set(),withdraw:new Set(),
+      jobs:new Set(),starting:true,ready:Promise.withResolvers()};
     const {signal}=instance.controller;
     active.set(id,instance);
     function own(cleanup){
       if(typeof cleanup!=='function')throw TypeError('Invalid module cleanup');
-      if(signal.aborted){guarded(id,cleanup);return;}
+      if(signal.aborted && !instance.starting)return track(instance,guarded(id,cleanup));
       instance.resources.add(cleanup);
       return ()=>{
-        if(instance.resources.delete(cleanup))guarded(id,cleanup);
+        if(instance.resources.delete(cleanup))return track(instance,guarded(id,cleanup));
       };
+    }
+    function withdraw(remove){
+      instance.withdraw.add(remove);
+      return ()=>{if(instance.withdraw.delete(remove))remove();};
     }
     function contribute(kind,name,value){
       signal.throwIfAborted();
@@ -66,7 +110,7 @@ export function createRegistry(onError=(error,id)=>console.error(id,error)){
         throw Error('Invalid or duplicate '+kind+': '+name);
       }
       table.set(name,{owner:instance,value});
-      return own(()=>table.delete(name));
+      return withdraw(()=>table.delete(name));
     }
     function on(name,handler){
       signal.throwIfAborted();
@@ -75,7 +119,7 @@ export function createRegistry(onError=(error,id)=>console.error(id,error)){
       listeners.set(name,group);
       const listener={owner:instance,handler};
       group.add(listener);
-      return own(()=>{
+      return withdraw(()=>{
         group.delete(listener);
         if(!group.size)listeners.delete(name);
       });
@@ -88,13 +132,23 @@ export function createRegistry(onError=(error,id)=>console.error(id,error)){
       panel:(name,entry)=>contribute('panel',name,entry),
       provide:(name,value)=>contribute('service',name,value)};
     try{
+      if(previous)await previous;
+      if(signal.aborted)return;
       const activate=module.activate || (await module.load()).activate;
       if(signal.aborted)return;
       const cleanup=await activate(context);
       if(cleanup!=null)own(cleanup);
     }catch(error){
-      if(active.get(id)===instance)stop(id);
-      throw error;
+      instance.starting=false;
+      instance.ready.resolve();
+      if(!signal.aborted){
+        await stop(id);
+        throw error;
+      }
+      if(error?.name!=='AbortError')report(error,id);
+    }finally{
+      instance.starting=false;
+      instance.ready.resolve();
     }
   }
   return {register,start,stop,destroy,execute,service,list,emit};

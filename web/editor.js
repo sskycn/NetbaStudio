@@ -23,6 +23,13 @@ export function editor(code,current,notice,tags,project,signal){
   projection.hidden=true;
   projection.setAttribute('aria-label','折叠视图，单击或回车进入源码');
   code.after(projection);
+  signal.addEventListener('abort',()=>{
+    projection.remove();
+    code.onscroll=code.onkeydown=code.onfocus=fold.onclick=null;
+    code.parentNode.classList.remove('colored');
+    numbers.replaceChildren();
+    highlight.replaceChildren();
+  },{once:true});
   let lines=[],rows=[],offsets=[],ranges=[],pane=code,key='',text;
   const row=i=>code.value.slice(0,i).split('\n').length-1;
   const indent=line=>line.length-line.trimStart().length;
