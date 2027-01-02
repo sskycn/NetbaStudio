@@ -1,6 +1,8 @@
 # 将 NetbaUI Studio 迁入 netbastudio
 
-**历史提案**　实际版本、命令和验证步骤见[迁移记录](migration-log.md)和[独立版指南](../README.zh-CN.md)。
+[English overview](studio-migration.en.md)
+
+**历史提案**　实际版本、命令和验证步骤见[迁移记录](migration-log.zh-CN.md)和[独立版指南](../README.zh-CN.md)。
 
 本文以 `netbaui` 提交 `69b79b8a377548a0cad962b0872a12663cf4f35d`、UI 版本 `0.13.0` 为基线。`netbastudio` 从空仓库起步，下文的新入口和接口均为拟议设计。
 

@@ -1,5 +1,7 @@
 # Using Studio from Netba CLI
 
+[简体中文](netbacli.zh-CN.md) · [Build and install](../README.md) · [Architecture](architecture.md)
+
 [Netba CLI](https://github.com/sskycn/netbacli) supplies the netba command. Install the matching netba-studio-host alongside it, set NETBA_STUDIO_BIN to an absolute path, or register the host as studio. Use `netba studio` for visual editing and `netba studio projects DIRECTORY` for project management. Project commands such as build, check, dev, openapi, upgrade and publish can run with the CLI alone.
 
 ## Ownership

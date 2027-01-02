@@ -1,6 +1,6 @@
 # Netba Studio
 
-[English](README.md) · [UI Designer](docs/dev-studio.zh-CN.md) · [OpenAPI 命令](docs/openapi-cli.zh-CN.md) · [迁移记录与回滚](docs/migration-log.md) · [架构与 Netba CLI](docs/architecture.zh-CN.md)
+[English](README.md) · [UI Designer](docs/dev-studio.zh-CN.md) · [OpenAPI 命令](docs/openapi-cli.zh-CN.md) · [迁移记录与回滚](docs/migration-log.zh-CN.md) · [架构与 Netba CLI](docs/architecture.zh-CN.md)
 
 Netba Studio 是面向 Netba 生态的本地集成开发环境。首个产品模块 UI Designer 保留可视化设计、源码编辑、API 页面生成、多项目管理、构建和预览。现有 NetbaUI 项目无需转换。
 
@@ -30,6 +30,8 @@ node ../netbacli/scripts/build.mjs
 export NETBA_STUDIO_BIN="$PWD/kit/netba-studio-host"
 export PATH="$PWD/../netbacli/kit:$PATH"
 netba studio --version
+cargo fmt --all --check
+cargo clippy --release --locked --all-targets -- -D warnings
 cargo test --release --locked
 node scripts/build.mjs --pack
 pnpm test
@@ -52,6 +54,6 @@ Core 负责本机服务和项目会话，Workspace 管理文件、配置、草�
 1. 关闭旧编辑器，先备份项目、.netbaui 和浏览器用户配置。保留原目录和浏览器配置，端口被占用会改变浏览器存储来源。
 2. 在原项目运行 `netba studio dev`。核对草稿、历史和预览，保存前审阅差异。原有配置、路径、生成标记和历史格式保持不变。
 3. 旧脚本改用 `netba studio dev`。仅预览时执行 `netba ui dev`，无需设置外部编辑器路径。
-4. 需要回退时关闭新版，用原来的 NetbaUI 361ef0e 版本重新打开。先核对未保存草稿和历史，不要删除元数据或直接覆盖用户修改。详细对照命令见[迁移记录](docs/migration-log.md)。
+4. 需要回退时关闭新版，并恢复与所选旧版本匹配的完整工具包。先核对未保存草稿和历史，不要删除元数据或直接覆盖用户修改。版本和对照命令见 [CLI 集成与回退](docs/netbacli.zh-CN.md)及[迁移记录](docs/migration-log.zh-CN.md)。
 
-[NetbaCLI 迁移清单和命令对照](docs/netbacli.md) · [架构及本机浏览器分组验证](docs/architecture.zh-CN.md)
+[NetbaCLI 迁移清单和命令对照](docs/netbacli.zh-CN.md) · [架构及本机浏览器分组验证](docs/architecture.zh-CN.md)

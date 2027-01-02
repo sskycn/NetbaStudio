@@ -1,6 +1,6 @@
 # Netba Studio 架构与 Netba CLI 集成
 
-[English](architecture.md) · [构建与安装](../README.zh-CN.md) · [原始迁移与回滚](migration-log.md)
+[English](architecture.md) · [构建与安装](../README.zh-CN.md) · [原始迁移与回滚](migration-log.zh-CN.md)
 
 ## 审核结论
 
@@ -19,6 +19,8 @@
 同一路径只共享当前缓存代次中尚未完成的读取。旧读取成功或失败都要核对选择序号和工作区代次。只为仍有效的选择重读，含首次最多尝试三次。当前版本的真实错误直接显示。文件树按快照建立路径索引，资源缓存最多保留 128 项，同时读取两项。后一次点击、直接选择已打开标签或关闭会话都可以使旧请求失效。刷新时保留最新请求和重绘要求，等待写入、恢复或弹窗结束。文件树与项目配置版本必须一致，标签对象、摘要及托管属性也要匹配。连续三次取不到一致版本时，保留原视图并提示重新刷新。源码的外部修改通过单独的文件摘要检测。
 
 文件列表刷新时保留匹配的按钮，避免鼠标按下到松开之间的刷新吞掉点击。OpenAPI 文档导入独立运行，允许一个导入任务排队。每个项目会话仍按顺序处理编辑请求，最多排队 8 个请求，排队正文合计上限为 16 MiB。HTTP 429 表示请求尚未进入处理流程。
+
+源码编辑可使正在进行的扫描或预览失效，只有当前渲染可以更新画布。预览使用独立来源和既有沙箱策略。临时构建失败时，旧链接会失效，编辑器缓冲区仍保留。
 
 工作台、画布、结构树和源码编辑器的尺寸变化在下一帧统一处理，避免在尺寸通知回调中再次改变布局。模块停用时取消待执行的帧回调。
 
@@ -51,7 +53,9 @@
 
 ## Netba CLI 与库接口
 
-[迁移清单与接口约定](netbacli.md) 记录共享源码、工具宿主分工和命令对照流程。Netba CLI 内的解析器 `cli::parse` 接收不含可执行文件名的参数。重复别名、正反开关并用、空值、无效端口和冲突写入参数会在操作前报错。OpenAPI 仍沿用版本化诊断。宿主通过 `ToolReport::write_to` 选择 JSON 或文本，通过 `Status::exit_code` 获取退出码。`Development::watch` 和 `Development::dev` 可供无界面宿主调用。
+[迁移清单与接口约定](netbacli.zh-CN.md) 记录共享源码、工具宿主分工和命令对照流程。Netba CLI 内的解析器 `cli::parse` 接收不含可执行文件名的参数。重复别名、正反开关并用、空值、无效端口和冲突写入参数会在操作前报错。OpenAPI 仍沿用版本化诊断。宿主通过 `ToolReport::write_to` 选择 JSON 或文本，通过 `Status::exit_code` 获取退出码。`Development::watch` 和 `Development::dev` 可供无界面宿主调用。
+
+`ToolReport` 的状态码为 0（成功）、1（失败）或 2（待审阅），`data` 保留各命令的 JSON 数据，文本输出和诊断单独处理。调用方应同时检查状态和内容，避免在诊断日志中记录凭据或草稿内容。`Development::open` 复用公开 SDK 监听器；宿主通过 `sender()` 和 `run(callback)` 处理事件，自行发送 `Message::Stop` 并管理系统退出信号。
 
 结束 `watch` 或 `dev` 后，先运行 `build` 再运行 `check --deep`。开发模式和生产模式的资源名称可能不同，直接核对开发产物可能报 `NB2001`。
 
@@ -69,6 +73,7 @@ pnpm build
 pnpm test
 pnpm test:browser tests/concurrency.spec.mjs --project chromium
 pnpm benchmark
+node scripts/check-compat.mjs /absolute/path/to/archived/netba
 ```
 
 CI 在三平台执行 Rust、Node 和集成测试。宿主与 CLI 分别从各自的源码构建。Windows 和 macOS 增加 Chromium 基础场景，macOS 另跑 WebKit 基础场景，Linux 跑完整的 Chromium、Firefox 和 WebKit。基准涵盖连续编辑、已打开文件切换、资源保留和大列表过滤。标签切换延迟统计同步点击处理时间，绘制性能另行测量。

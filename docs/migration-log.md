@@ -1,5 +1,7 @@
 # Netba Studio migration record
 
+[简体中文](migration-log.zh-CN.md) · [Current architecture](architecture.md) · [CLI integration and rollback](netbacli.md)
+
 For the subsequent workspace, module lifecycle and headless tool changes, see [current architecture](architecture.md).
 
 ## Standalone host and shared development tools
