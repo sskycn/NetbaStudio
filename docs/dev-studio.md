@@ -10,7 +10,7 @@ cd my-app
 netba studio dev
 ```
 
-For an existing project run just the last command. From a source checkout, run `pnpm build`, `netba studio init my-app --template shell` and `netba studio dev --config my-app/netbaui.config.json`.
+For an existing project run just the last command. From a source checkout, build the host and install a compatible CLI as described in the [README](../README.md). Then run `netba studio init my-app --template shell` and `netba studio dev --config my-app/netbaui.config.json`.
 
 Open the **Netba Studio** URL printed in the terminal. Studio tries to reuse the loopback port for this source directory. A busy port forces a different origin with separate browser storage. The other URL serves the application using the configured host, port and base. Studio leaves the preview HTML untouched. Add [`--reload`](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/workflow.md#local-development-and-delivery) to refresh the development page automatically. Run `netba ui dev` for application preview alone, or `netba studio watch` to rebuild without either server. Stop with Ctrl+C.
 
@@ -64,11 +64,11 @@ The extended benchmark changes a linked stylesheet and performs 300 consecutive 
 
 ### Product management from a contract
 
-1. Open **工具** and import [products.json](https://github.com/sskycn/netbaui/blob/main/tests/fixtures/products.json). In **操作按钮** enable the delete operation. In **表格列** open **数据联动**. Enter `sort` and `direction` for sorting, `id` for detail links and `deleteProduct` for batch deletion.
+1. Open **工具** and import [products.json](../tests/fixtures/products.json). In **操作按钮** enable the delete operation. In **表格列** open **数据联动**. Enter `sort` and `direction` for sorting, `id` for detail links and `deleteProduct` for batch deletion.
 2. Set the image field to `image`, the POST path to `/uploads`, the multipart field to `file` and the response path to `url`. The endpoint is relative to the API base. Supply an endpoint that validates the file and returns a public URL. The sample accepts JPEG, PNG, WebP and AVIF files up to 8 MiB. Existing project adapters must forward `FormData` unchanged without setting Content-Type.
 3. Review and build. Serve `/products/` together with the contract endpoints. A detail link such as `/products/?id=7` restores the dialog. Opening it normally adds a history entry. Choose **详情历史记录 → 替换当前记录** to keep the dialog in the current entry. This also avoids a navigation crash observed in Playwright WebKit on macOS after a detail reload. The API sorts the complete result set and performs search and pagination. Batch deletion checks each row after confirmation. By default it runs one delete at a time. Choose up to six workers or set **后端批量路径** for one POST with `{"ids":[1,2]}`. The batch endpoint must return an empty success or `{"failed":[2]}` with rejected IDs. Retry only explicit failures. Cancellation stops further work and cannot undo a committed write. Reconcile uncertain outcomes at the server before resubmitting. The server must enforce permissions and consistency.
 
-The visual simulator uses fixtures. The generated site calls the project adapter in `scripts/api.js`. Studio preserves existing entry and adapter code on synchronization. Recheck operation IDs, parameter names and selected fields after a contract change. The [browser scenario](https://github.com/sskycn/netbaui/blob/main/tests/studio-data.spec.mjs) provides a reproducible mock backend for the test run.
+The visual simulator uses fixtures. The generated site calls the project adapter in `scripts/api.js`. Studio preserves existing entry and adapter code on synchronization. Recheck operation IDs, parameter names and selected fields after a contract change. The [browser scenario](../tests/studio-data.spec.mjs) provides a reproducible mock backend for the test run.
 
 ### Bind an existing page
 
@@ -91,7 +91,7 @@ The editable definition is the JSON literal `pageData` in a sibling module such 
 * Use a **动态路由** source called `route` with `#/orders/:id`, integer `id` and a query parameter default. Bind `$route.params.id` in a request or link to `#/orders/{selected}`. Set a title and description per pattern and show a fallback for `route.name` equal to `notFound`. Patterns match in order within one document. History restores scroll by URL. Configure host rewrites for paths without a hash.
 * Updates run in dependency order, then reads and views. A debounce applies to dependent reads. Explicit refresh invalidates the Resource. Each Resource has one current key. Choose latest, ignore while running, queue or parallel per event. A hook receives `executionId` and `signal`. Check cancellation before external effects. A shared mutation source still admits only one pending submission. Debug traces show dependency edges, cache decisions, timings, state changes and binding counts. Open the binding directly from its trace.
 
-The [inventory fixture](https://github.com/sskycn/netbaui/blob/main/tests/fixtures/inventory.mjs) exercises stock queries, purchase and sales entry, master/detail navigation and reports. The [browser tests](https://github.com/sskycn/netbaui/blob/main/tests/studio-inventory.spec.mjs) supply synthetic responses. Transaction validation, pricing and access decisions belong to the application server.
+The [inventory fixture](../tests/fixtures/inventory.mjs) exercises stock queries, purchase and sales entry, master/detail navigation and reports. The [browser tests](../tests/studio-inventory.spec.mjs) supply synthetic responses. Transaction validation, pricing and access decisions belong to the application server.
 
 ## Create and deliver an application
 
@@ -342,6 +342,6 @@ The adapter exports `request({ operation, method, path, query, body, signal })`.
 
 ## Build dependencies
 
-The native CLI's optional `project` feature uses `ureq` with Rustls for bounded HTTPS requests and `saphyr-parser` for streaming YAML events. Both direct dependencies offer MIT and Apache-2.0 licensing. The importer limits nesting and event count before constructing the JSON data model. These crates stay out of the browser and the standalone HTML expansion library.
+The shared NetbaCLI tools use `ureq` with Rustls for bounded HTTPS requests and `saphyr-parser` for streaming YAML events. Both direct dependencies offer MIT and Apache-2.0 licensing. The importer limits nesting and event count before constructing the JSON data model. These crates stay out of the browser and the standalone HTML expansion library.
 
 On macOS arm64 with Rust 1.100.0, the stripped CLI at `0cdae9c` grew from 12,425,648 to 12,558,096 bytes with dictionaries. The generated `resource.js` helper grew from 11,479 to 12,672 bytes (4,091 to 4,430 with gzip -9). Pages with active bindings also import `_lookups.js` at 7,485 bytes (2,631 with gzip -9), plus their own dictionary settings. The designer, YAML parser and sync client stay out of the browser application.

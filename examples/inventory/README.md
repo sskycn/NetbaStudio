@@ -1,5 +1,7 @@
 # Studio inventory integration
 
+[简体中文](README.zh-CN.md)
+
 This independent Python 3 and SQLite application serves a compiled inventory site on loopback. It starts with an empty database. There are no embedded accounts or sample orders. Neither Python nor SQLite is a UI library or CLI dependency.
 
 1. In a minimal project, import `products.json`, `categories.json` and `suppliers.json` in the OpenAPI wizard. Use their filenames without extensions as page slugs and `/api` as the base. Enable delete, map sorting to `sort` and `direction` and optionally set the product bulk action path to `/products/batch-delete`. The wizard prefixes the API base.

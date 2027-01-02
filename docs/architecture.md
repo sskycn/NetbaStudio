@@ -106,6 +106,10 @@ rejected. Failed activation rolls back that owner's resources. Use scoped
 names such as `designer.save`. Future NetbaDB, NetbaIoT and NetbaServer views
 can use separate IDs. No project script or external plugin is loaded.
 
+## Native source ownership
+
+The current Studio tree starts at `src/host.rs` and `src/lib.rs`. `src/core/` runs editor and project-manager sessions and the local HTTP server; `src/editor/` implements interactive source and canvas operations. `src/batch.rs`, `src/projects.rs` and `src/recovery.rs` support batch editing, project management and draft recovery. Shared workspace, designer, build, runtime validation and compiler functionality come from the pinned `netba-tools` SDK. The [migration record](migration-log.md) describes earlier paths and ownership, not the current tree.
+
 ## Native interface and CLI migration
 
 Studio builds netba-studio-host. It accepts a serialized EditorSession through --netba-session-v1. Studio pins netba-tools with editor-api, which in turn uses netba-compiler from the same NetbaCLI revision. The shared tools protect drafts during writes. The browser UI, HTTP host, interactive batch operations and journal mutations stay here.
@@ -140,7 +144,6 @@ pnpm build
 pnpm test
 pnpm test:browser tests/concurrency.spec.mjs --project chromium
 pnpm benchmark
-node scripts/check-compat.mjs /absolute/path/to/archived/netba
 ```
 
 The regular build and full browser commands are in the README. Linux runs

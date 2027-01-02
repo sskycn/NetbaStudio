@@ -1,5 +1,7 @@
 # Studio 进销存接口联调
 
+[English](README.md)
+
 独立的 Python 3 与 SQLite 服务只监听本机回环地址，数据库初始为空，没有内置用户或单据。UI 库和原生 CLI 均不依赖 Python 或 SQLite。
 
 1. 在空白项目中通过 OpenAPI 向导导入 `products.json`、`categories.json`、`suppliers.json`。页面标识取文件名去掉后缀，API 基址填写 `/api`。启用删除，排序和方向参数分别填 `sort` 与 `direction`，商品批量删除可选填 `/products/batch-delete`。向导会添加基址。

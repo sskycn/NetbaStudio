@@ -2,7 +2,7 @@
 
 [简体中文](migration-log.zh-CN.md) · [Current architecture](architecture.md) · [CLI integration and rollback](netbacli.md)
 
-For the subsequent workspace, module lifecycle and headless tool changes, see [current architecture](architecture.md).
+This record describes historical stages. For current ownership, commands and workspace behavior, see [current architecture](architecture.md) and the [integration guide](netbacli.md).
 
 ## Standalone host and shared development tools
 
@@ -43,7 +43,7 @@ compared to the original subtree before moving files. Tests, fixtures and manual
 were snapshotted separately. The initial public SDK commit is `6e76973`.
 The old implementation was retired at `f163d5a` after standalone checks.
 The exact SDK used by each build is recorded in Cargo.toml, Cargo.lock and the
-archive manifest. Studio uses the project feature of netbaui-compiler. The
+archive manifest at that stage. The current host-only archive does not contain a manifest; its SDK pin is in Cargo.toml and Cargo.lock. Studio then used the project feature of netbaui-compiler. The
 compiler and generated applications have no build dependency on Studio.
 
 | Boundary | Implementation and responsibilities |
@@ -97,12 +97,7 @@ device integration or new deployment service ships with this migration.
   The NetbaUI CLI can then forward dev, studio, openapi, upgrade, content and
   publish. Without a companion dev is preview-only. Use dev --no-studio to
   explicitly avoid forwarding. The optional process launch is outside the SDK.
-* After `pnpm build`, run `node scripts/check-compat.mjs /absolute/path/to/old/netbaui-rs`
-  against the archived baseline. Append the absolute path of the new netbaui-rs
-  as a second argument to verify forwarding and compiler-only builds. This compares generated source, metadata and
-  distribution bytes, checks a legacy draft, edits, previews and applies a review,
-  then reopens history and rebuilds with the original executable. Only temporary
-  copies are modified. Keep the baseline and a backup before switching versions.
+* The historical `scripts/check-compat.mjs` compared generated source, metadata, output, drafts and history using temporary copies. It expects the old unprefixed command grammar and is not adapted to the current `netba studio` CLI. Keep the baseline and a backup before switching versions; use the current [integration guide](netbacli.md) for available checks.
 * To roll back, stop Studio, restore the earlier CLI and corresponding UI kit
   together, and reopen the project in place. Review history before restoring any
   earlier file. To reverse the repository cutover revert the cleanup commit in

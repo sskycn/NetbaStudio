@@ -51,6 +51,10 @@
 - 使用 `on`、`emit` 订阅或发布事件，单个订阅者异常不影响其他订阅者。使用 `provide`、`service` 提供或获取当前有效服务。
 - 按模块前缀命名，同类同名注册会被拒绝。激活失败只清理当前模块。NetbaDB、NetbaIoT、NetbaServer 可以分别接入视图。本次不加载项目脚本或第三方插件。
 
+## 当前原生源码归属
+
+Studio 当前从 `src/host.rs` 和 `src/lib.rs` 启动。`src/core/` 管理编辑器、多项目会话和本机 HTTP 服务；`src/editor/` 实现交互式源码与画布操作。`src/batch.rs`、`src/projects.rs` 和 `src/recovery.rs` 分别支持批量编辑、项目管理和草稿恢复。共享的工作区、设计器、构建、运行库验证和编译器功能来自锁定的 `netba-tools` SDK。[迁移记录](migration-log.zh-CN.md)中的早期路径和归属不代表当前目录。
+
 ## Netba CLI 与库接口
 
 [迁移清单与接口约定](netbacli.zh-CN.md) 记录共享源码、工具宿主分工和命令对照流程。Netba CLI 内的解析器 `cli::parse` 接收不含可执行文件名的参数。重复别名、正反开关并用、空值、无效端口和冲突写入参数会在操作前报错。OpenAPI 仍沿用版本化诊断。宿主通过 `ToolReport::write_to` 选择 JSON 或文本，通过 `Status::exit_code` 获取退出码。`Development::watch` 和 `Development::dev` 可供无界面宿主调用。
@@ -73,7 +77,6 @@ pnpm build
 pnpm test
 pnpm test:browser tests/concurrency.spec.mjs --project chromium
 pnpm benchmark
-node scripts/check-compat.mjs /absolute/path/to/archived/netba
 ```
 
 CI 在三平台执行 Rust、Node 和集成测试。宿主与 CLI 分别从各自的源码构建。Windows 和 macOS 增加 Chromium 基础场景，macOS 另跑 WebKit 基础场景，Linux 跑完整的 Chromium、Firefox 和 WebKit。基准涵盖连续编辑、已打开文件切换、资源保留和大列表过滤。标签切换延迟统计同步点击处理时间，绘制性能另行测量。

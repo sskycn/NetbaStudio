@@ -6,7 +6,7 @@ Netba Studio is a local IDE for the Netba ecosystem. UI Designer is its first pr
 
 ## Install and open a project
 
-Install [Netba CLI](https://github.com/sskycn/netbacli) and the matching Studio host. Verify each archive against its SHA-256 file. Extract into a new directory with netba, ui/, manifest.json and netba-studio-host side by side. Add that directory to PATH. Windows programs use the .exe suffix. Alternatively set NETBA_STUDIO_BIN to the absolute host path. No checkout, Node.js, Rust installation or online service is needed to run the editor. Open trusted projects only.
+Install [Netba CLI](https://github.com/sskycn/netbacli) and the matching Studio host. Verify each archive against its SHA-256 file. Extract into a new directory with netba, ui/, manifest.json and netba-studio-host side by side. Add that directory to PATH. Windows programs use the .exe suffix. Alternatively set NETBA_STUDIO_BIN to the absolute host path. The Studio archive contains the host only; the CLI archive supplies `netba`, `ui/` and `manifest.json`. No checkout, Node.js, Rust installation or online service is needed to run the editor. Open trusted projects only.
 
 ```sh
 netba studio init demo --template shell
@@ -41,7 +41,7 @@ pnpm test:browser
 pnpm benchmark
 ```
 
-`pnpm build` prepares the native host and fixtures in kit/. The packaging command puts the host archive and checksum in artifacts/. The CLI supplies the runtime. The integration example above assumes a sibling CLI checkout. Set NETBA_BIN to an installed executable instead to test without it. On Windows use the .exe suffix. Run Firefox only on Linux.
+`pnpm build` prepares the native host and fixtures in kit/. The packaging command puts the host archive and checksum in artifacts/. The CLI supplies the runtime. The integration example above assumes a sibling CLI checkout. For tests, set `NETBA_BIN` to an installed CLI executable instead of adding the sibling kit to `PATH`. Commands typed as `netba` still require the CLI on `PATH` or an explicit executable path. On Windows use the .exe suffix. Run Firefox only on Linux.
 
 To upgrade the SDK, update the NetbaCLI revision in Cargo.toml and refresh Cargo.lock. Rebuild and compare against an archived kit before shipping. The SDK verifies the version, package exports and JS/CSS hashes before project writes.
 

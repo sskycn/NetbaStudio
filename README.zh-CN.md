@@ -6,7 +6,7 @@ Netba Studio 是面向 Netba 生态的本地集成开发环境。首个产品模
 
 ## 安装与使用
 
-安装 [Netba CLI](https://github.com/sskycn/netbacli) 和匹配的 Studio 宿主。用各自的 .sha256 文件核对安装包。将 netba、ui/、manifest.json 和 netba-studio-host 放在同一个新目录中，把该目录加入 PATH。Windows 程序带 .exe 后缀。也可将 NETBA_STUDIO_BIN 设为宿主的绝对路径。运行时无需 Node.js、Rust 或网络服务。仅打开可信项目。
+安装 [Netba CLI](https://github.com/sskycn/netbacli) 和匹配的 Studio 宿主。用各自的 .sha256 文件核对安装包。将 netba、ui/、manifest.json 和 netba-studio-host 放在同一个新目录中，把该目录加入 PATH。Windows 程序带 .exe 后缀。也可将 NETBA_STUDIO_BIN 设为宿主的绝对路径。Studio 归档只包含宿主；CLI 归档提供 `netba`、`ui/` 和 `manifest.json`。运行时无需 Node.js、Rust 或网络服务。仅打开可信项目。
 
 ```sh
 netba studio init demo --template shell
@@ -41,7 +41,7 @@ pnpm test:browser
 pnpm benchmark
 ```
 
-`pnpm build` 在 kit/ 生成宿主与测试资源。加上打包选项的脚本将独立宿主和校验文件放入 artifacts/，运行库由 Netba CLI 提供。上述命令以相邻的 CLI 仓库为例。也可设置 NETBA_BIN 指向已安装的 netba 绝对路径。升级 SDK 时更新 Cargo.toml 的提交和 Cargo.lock，重新构建并对照上一版工具包。宿主和 CLI 在修改项目前验证相同的版本、导出和文件摘要。
+`pnpm build` 在 kit/ 生成宿主与测试资源。加上打包选项的脚本将独立宿主和校验文件放入 artifacts/，运行库由 Netba CLI 提供。上述命令以相邻的 CLI 仓库为例。测试时也可设置 `NETBA_BIN` 指向已安装的 CLI 绝对路径，无需将相邻工具包加入 `PATH`。终端中直接输入 `netba` 仍需要将 CLI 加入 `PATH`，或使用其绝对路径。升级 SDK 时更新 Cargo.toml 的提交和 Cargo.lock，重新构建并对照上一版工具包。宿主和 CLI 在修改项目前验证相同的版本、导出和文件摘要。
 
 ## 模块与扩展
 

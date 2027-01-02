@@ -10,7 +10,7 @@ cd my-app
 netba studio dev
 ```
 
-已有项目只需最后一条命令。从源码仓库试用时，先运行 `pnpm build`，再运行 `netba studio init my-app --template shell` 和 `netba studio dev --config my-app/netbaui.config.json`。
+已有项目只需最后一条命令。从源码仓库试用时，先按 [README](../README.zh-CN.md) 构建宿主并安装兼容的 CLI，再运行 `netba studio init my-app --template shell` 和 `netba studio dev --config my-app/netbaui.config.json`。
 
 终端会打印两个地址。打开带 **Netba Studio** 的本机地址，优先复用当前源码目录的本机端口。端口被占用时会换用新地址，浏览器存储也会隔离。应用预览仍按 `host`、`port` 和 `base` 提供构建产物，不注入编辑器脚本。可加 [`--reload`](https://github.com/sskycn/netbaui/blob/361ef0e9f8a1c1a932df3ca80062ab8ca6a24972/docs/workflow.zh-CN.md#本地开发与交付) 自动刷新开发页面。只需应用预览时用 `netba ui dev`，仅监听源码时用 `netba studio watch`。Ctrl+C 会关闭服务。
 
@@ -64,11 +64,11 @@ IndexedDB 与项目目录 `.netbaui/drafts/` 分别按文件增量保存。后�
 
 ### 从接口文档生成商品管理页
 
-1. 在 **工具** 导入 [products.json](https://github.com/sskycn/netbaui/blob/main/tests/fixtures/products.json)。进入 **操作按钮** 启用删除操作。在 **表格列** 展开 **数据联动**，排序和方向参数分别填 `sort` 和 `direction`，详情链接参数填 `id`，批量删除接口选 `deleteProduct`。
+1. 在 **工具** 导入 [products.json](../tests/fixtures/products.json)。进入 **操作按钮** 启用删除操作。在 **表格列** 展开 **数据联动**，排序和方向参数分别填 `sort` 和 `direction`，详情链接参数填 `id`，批量删除接口选 `deleteProduct`。
 2. 图片地址字段选 `image`，上传路径填 `/uploads`，文件参数填 `file`，上传响应路径填 `url`。路径相对 API 基址。图片经 POST 上传，支持不超过 8 MiB 的 JPEG、PNG、WebP 和 AVIF。服务端应检查文件并返回可用地址。旧项目的请求适配器需原样转发 `FormData`，让浏览器生成 Content-Type。
 3. 审阅并构建后，用同一站点提供 `/products/` 和对应后端接口。`/products/?id=7` 可以恢复详情弹窗。默认新增一条历史记录。若希望弹窗沿用当前记录，选择 **详情历史记录 → 替换当前记录**。这也可避开在 macOS 的 Playwright WebKit 中复现的详情刷新后切页崩溃。搜索、分页和排序作用于服务端数据集。批量删除确认后逐行检查权限，默认顺序提交，可设置最多 6 个并发请求。填写 **后端批量路径** 后优先发送一次 POST，正文如 `{"ids":[1,2]}`。后端应返回空成功响应或 `{"failed":[2]}`，列出拒绝的 ID。只重试明确失败项。取消无法回滚已提交的操作，结果不明时请先核对服务端。服务端负责最终授权和事务一致性。
 
-设计器模拟使用样例数据。正式页面调用项目自己的 `scripts/api.js`。接口同步会保留已有入口及适配器，请复查变更后的操作 ID、参数名及字段映射。[端到端测试](https://github.com/sskycn/netbaui/blob/main/tests/studio-data.spec.mjs) 包含可重复运行的模拟接口。
+设计器模拟使用样例数据。正式页面调用项目自己的 `scripts/api.js`。接口同步会保留已有入口及适配器，请复查变更后的操作 ID、参数名及字段映射。[端到端测试](../tests/studio-data.spec.mjs) 包含可重复运行的模拟接口。
 
 ### 给手写页面绑定数据
 
@@ -91,7 +91,7 @@ IndexedDB 与项目目录 `.netbaui/drafts/` 分别按文件增量保存。后�
 * 添加 **动态路由** 数据源 `route`，配置 `#/orders/:id`、整数参数 `id` 和查询参数默认值。请求映射引用 `$route.params.id`，跳转动作填 `#/orders/{selected}`。每条规则可设标题和描述。按顺序匹配当前文档的路径，`route.name` 等于 `notFound` 时显示错误视图。前进后退按 URL 恢复滚动。无井号路径需要宿主配置映射。
 * 计算按依赖顺序合并，再调度读取与渲染。依赖变化引发的读取可防抖，主动刷新使缓存失效。单个 Resource 保持一个当前键。事件可选仅最新、忙时忽略、排队或并行。扩展函数收到 `executionId` 和 `signal`，执行外部副作用前请检查取消状态。同一写入源仍只允许一个在途提交。调试记录提供依赖关系、缓存决策、耗时、状态差异与绑定次数，可直接打开绑定。
 
-[进销存示例源码](https://github.com/sskycn/netbaui/blob/main/tests/fixtures/inventory.mjs) 覆盖库存查询、采购销售、单据主从联动和报表。[浏览器测试](https://github.com/sskycn/netbaui/blob/main/tests/studio-inventory.spec.mjs) 使用合成响应。后端负责事务校验、定价和权限判定。
+[进销存示例源码](../tests/fixtures/inventory.mjs) 覆盖库存查询、采购销售、单据主从联动和报表。[浏览器测试](../tests/studio-inventory.spec.mjs) 使用合成响应。后端负责事务校验、定价和权限判定。
 
 ## 创建与交付应用
 
@@ -344,4 +344,4 @@ Studio 优先用唯一的 `operationId` 匹配，再按请求方法和路径匹�
 
 ## 构建依赖
 
-原生 CLI 的可选 `project` feature 使用带 Rustls 的 `ureq` 进行有界 HTTPS 请求，使用 `saphyr-parser` 处理流式 YAML 事件。两个直接依赖均提供 MIT 和 Apache-2.0 许可。导入器在构造 JSON 数据模型之前限制嵌套深度和事件数量。这些库不进入浏览器或独立 HTML 展开库。上面的体积数据是 `0cdae9c` 时的历史测量值，并非当前发行包的保证。
+NetbaCLI 的共享工具使用带 Rustls 的 `ureq` 进行有界 HTTPS 请求，使用 `saphyr-parser` 处理流式 YAML 事件。两个直接依赖均提供 MIT 和 Apache-2.0 许可。导入器在构造 JSON 数据模型之前限制嵌套深度和事件数量。这些库不进入浏览器或独立 HTML 展开库。上面的体积数据是 `0cdae9c` 时的历史测量值，并非当前发行包的保证。

@@ -22,7 +22,7 @@
 
 ## 提取后的职责
 
-原路径历史经筛选后作为独立 Git 历史接入 `cdd12f0`，原提交号见 [source-history.txt](source-history.txt)。移动文件前已将最终导入树与原子树比较，测试、样例和手册另有快照。初始公开 SDK 提交为 `6e76973`，旧实现在独立验证后于 `f163d5a` 停用。每个构建使用的精确 SDK 记录在 Cargo.toml、Cargo.lock 和归档清单中。该阶段 Studio 使用 netbaui-compiler 的 project feature；编译器和生成的应用构建时不依赖 Studio。
+原路径历史经筛选后作为独立 Git 历史接入 `cdd12f0`，原提交号见 [source-history.txt](source-history.txt)。移动文件前已将最终导入树与原子树比较，测试、样例和手册另有快照。初始公开 SDK 提交为 `6e76973`，旧实现在独立验证后于 `f163d5a` 停用。该阶段的 SDK 记录在 Cargo.toml、Cargo.lock 和归档清单中。当前仅含宿主的归档不带清单，SDK 锁定记录在 Cargo.toml 和 Cargo.lock 中。该阶段 Studio 使用 netbaui-compiler 的 project feature；编译器和生成的应用构建时不依赖 Studio。
 
 | 边界 | 实现与职责 |
 | --- | --- |
@@ -54,7 +54,7 @@ NetbaDB、NetbaServer 和 NetbaIoT 可以通过此接口注册独立视图；API
 - 在同一目录启动历史命令 `netbastudio dev` 前先停止旧编辑器，并保留浏览器配置。浏览器存储与来源相关，应先释放原端口。将 netbaui.config.json、源码树和 .netbaui 一起保留，不删除草稿或改写生成标记；旧生成器标记属于现有文件摘要的一部分。
 - 历史切换中，`netbaui-rs studio DIR` 改为 `netbastudio projects DIR`，studio 别名仍可用；终端标签改为 Netba Studio 和 Netba Studio Projects。依赖旧标签的解析器需要调整。
 - 旧脚本可将 `NETBASTUDIO_BIN` 设为已安装程序的绝对路径，或将工具包程序和匹配资源放在 netbaui-rs 旁。NetbaUI CLI 随后可转发 dev、studio、openapi、upgrade、content 和 publish；没有配套程序时 dev 仅提供预览，`dev --no-studio` 可明确禁用转发。可选的进程启动不属于 SDK。
-- 在 `pnpm build` 后，对归档基线运行 `node scripts/check-compat.mjs /absolute/path/to/old/netbaui-rs`。可追加新 netbaui-rs 的绝对路径作为第二个参数，验证转发和纯编译器构建。脚本比较生成源码、元数据和发行产物字节，检查旧草稿、编辑、预览和审阅应用，再用原程序重新打开历史并构建；它只修改临时副本。切换前保留基线和备份。
+- 历史脚本 `scripts/check-compat.mjs` 使用临时副本比较生成源码、元数据、产物、草稿和历史。它使用旧的无前缀命令语法，尚未适配当前 `netba studio` CLI。切换前保留基线和备份；现有检查见 [CLI 集成指南](netbacli.zh-CN.md)。
 - 回退时停止 Studio，一起恢复旧 CLI 和对应 UI 工具包，然后在原位置打开项目。恢复任何旧文件前先检查历史。如需撤销仓库切换，可在 NetbaUI 中回退清理提交，并保留 Studio SDK 锁定，直到旧工作流验证完成。
 
 ## 独立 CLI 的准备
